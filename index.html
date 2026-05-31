@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Forward — Link Analysis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9edf3; --stage:#eef2f8; --panel:#ffffff; --panel2:#f4f7fb;
+  --ink:#1b2433; --ink-dim:#56627a; --ink-faint:#8a93a6;
+  --line:#dce2ec; --line2:#c7d0dd; --line-strong:#8190a6;
+  --header:#ffffff; --accent:#0e8fb0;
+  --ocean:#dfe7f1; --land:#cdd7e6; --land-edge:#b3c0d4; --grat:#c2cdde;
+  --shadow:0 8px 30px rgba(25,40,70,.12); --shadow-sm:0 2px 10px rgba(25,40,70,.10);
+  --classbar:#1b5e20;
+}
+[data-theme="dark"]{
+  --bg:#070b12; --stage:#0a0f18; --panel:#121a28; --panel2:#0e1521;
+  --ink:#e7eef8; --ink-dim:#9fb0c6; --ink-faint:#5f6c83;
+  --line:#1c2738; --line2:#27374f; --line-strong:#5d6e88;
+  --header:#0c121d; --accent:#42d4e0;
+  --ocean:#0a111c; --land:#16223a; --land-edge:#2a3a57; --grat:#172234;
+  --shadow:0 10px 34px rgba(0,0,0,.55); --shadow-sm:0 2px 12px rgba(0,0,0,.45);
+  --classbar:#1f7a33;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:'IBM Plex Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);
+  height:100vh;display:flex;flex-direction:column;overflow:hidden;
+  transition:background .25s,color .25s;
+}
+.mono{font-family:'IBM Plex Mono',monospace}
+/* classification */
+.classbar{background:var(--classbar);color:#fff;text-align:center;font-family:'IBM Plex Mono',monospace;
+  font-size:11px;letter-spacing:.22em;padding:3px;font-weight:600;flex:none}
+/* header */
+header{display:flex;align-items:center;gap:18px;padding:11px 18px;background:var(--header);
+  border-bottom:1px solid var(--line);flex:none;box-shadow:var(--shadow-sm);z-index:30}
+.brand{display:flex;flex-direction:column;line-height:1.1}
+.brand .t{font-weight:700;font-size:15px;letter-spacing:.02em}
+.brand .s{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-faint);letter-spacing:.16em;text-transform:uppercase;margin-top:2px}
+.tabs{display:flex;gap:6px;margin-left:8px}
+.tab{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:transparent;color:var(--ink-dim);
+  font-family:inherit;font-size:13px;font-weight:500;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.15s}
+.tab:hover{border-color:var(--accent);color:var(--ink)}
+.tab.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+[data-theme="dark"] .tab.active{color:#04222a}
+.tab .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.7}
+.spacer{flex:1}
+.themebtn{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--panel);
+  color:var(--ink-dim);border-radius:9px;padding:7px 12px;cursor:pointer;font-family:'IBM Plex Mono',monospace;
+  font-size:11px;letter-spacing:.08em;transition:.15s}
+.themebtn:hover{border-color:var(--accent);color:var(--ink)}
+.themebtn svg{width:15px;height:15px}
+/* stage */
+.stage{flex:1;position:relative;overflow:hidden;background:var(--stage)}
+.view{position:absolute;inset:0;display:none}
+.view.active{display:block}
+.canvas{width:100%;height:100%;display:block;touch-action:none}
+/* floating toolbar */
+.toolbar{position:absolute;top:14px;left:14px;display:flex;gap:7px;z-index:15;flex-wrap:wrap;max-width:70%}
+.tbtn{border:1px solid var(--line2);background:var(--panel);color:var(--ink-dim);border-radius:8px;
+  padding:6px 11px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.05em;cursor:pointer;
+  transition:.15s;box-shadow:var(--shadow-sm);white-space:nowrap}
+.tbtn:hover{border-color:var(--accent);color:var(--ink)}
+.tbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+[data-theme="dark"] .tbtn.on{color:#04222a}
+.tbtn .mut{color:var(--ink-faint);margin-left:5px}
+/* legend */
+.legend{position:absolute;right:14px;bottom:14px;z-index:15;background:var(--panel);border:1px solid var(--line);
+  border-radius:11px;padding:12px 13px;box-shadow:var(--shadow);width:230px;font-size:12px}
+.legend h5{margin:0 0 7px;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.legend .grp+.grp{margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}
+.lrow{display:flex;align-items:center;gap:9px;padding:3px 4px;border-radius:6px;cursor:pointer;color:var(--ink-dim)}
+.lrow:hover{background:var(--panel2);color:var(--ink)}
+.lrow.off{opacity:.34}
+.sw{width:13px;height:13px;border-radius:4px;flex:none;border:1.5px solid currentColor;background:currentColor;}
+.sw.line{height:0;border:0;border-top:2.5px solid currentColor;width:18px;border-radius:0}
+.sw.dash{height:0;border:0;border-top:2.5px dashed currentColor;width:18px;border-radius:0}
+.sw.dot{height:0;border:0;border-top:2.5px dotted currentColor;width:18px;border-radius:0}
+/* hint */
+.hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:8;color:var(--ink-faint);
+  font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.06em;background:var(--panel);
+  padding:5px 12px;border-radius:20px;border:1px solid var(--line);box-shadow:var(--shadow-sm);pointer-events:none}
+/* detail panel */
+.detail{position:absolute;right:0;top:0;bottom:0;width:340px;z-index:25;background:var(--panel);
+  border-left:1px solid var(--line);box-shadow:-10px 0 34px rgba(20,30,50,.16);
+  transform:translateX(106%);transition:transform .26s cubic-bezier(.4,0,.2,1);overflow-y:auto}
+.detail.open{transform:translateX(0)}
+.detail .x{position:absolute;right:12px;top:12px;width:28px;height:28px;border:1px solid var(--line2);
+  background:var(--panel2);border-radius:7px;cursor:pointer;color:var(--ink-dim);font-size:15px;line-height:1;
+  display:flex;align-items:center;justify-content:center}
+.detail .x:hover{color:var(--ink);border-color:var(--accent)}
+.dbody{padding:22px 20px 30px}
+.d-type{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.13em;text-transform:uppercase;font-weight:600}
+.d-name{font-size:21px;font-weight:700;margin:5px 0 9px;line-height:1.2}
+.d-key{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;
+  color:#c98a1e;border:1px solid #c98a1e;border-radius:5px;padding:2px 8px;margin-bottom:8px}
+[data-theme="dark"] .d-key{color:#e0a93c;border-color:#e0a93c}
+.d-sec{margin-top:15px}
+.d-sec .lbl{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--ink-faint);margin-bottom:4px;font-weight:600}
+.d-sec .val{font-size:13.5px;line-height:1.5;color:var(--ink)}
+.d-sec .val.dim{color:var(--ink-dim)}
+.ln-item{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:7px 9px;border:1px solid var(--line);
+  border-radius:8px;margin-top:6px;cursor:pointer;font-size:12.5px;color:var(--ink);transition:.13s;background:var(--panel2)}
+.ln-item:hover{border-color:var(--accent)}
+.ln-row{display:flex;align-items:baseline;gap:7px}
+.ln-item .ln-main{flex:1 1 auto}
+.ln-note{color:var(--ink-faint);font-size:11px}
+.lnhint{font-size:11px;color:var(--ink-faint);line-height:1.4;margin:2px 0 4px}
+.ln-srcs{display:flex;flex-wrap:wrap;gap:5px;padding-left:2px}
+.srcchip{display:inline-flex;align-items:center;gap:5px;font-family:'IBM Plex Mono',monospace;font-size:10px;
+  color:var(--ink-dim);text-decoration:none;border:1px solid var(--line2);border-radius:6px;padding:3px 7px;background:var(--panel)}
+.srcchip:hover{border-color:var(--accent);color:var(--ink)}
+.srcchip .b{width:8px;height:8px;border-radius:2px;flex:none}
+.d-srcitem{display:block;padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-top:6px;
+  background:var(--panel2);text-decoration:none;color:var(--ink);transition:.13s}
+.d-srcitem:hover{border-color:var(--accent)}
+.d-srcitem .top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.d-srcitem .stitle{font-size:12.5px;font-weight:600;flex:1}
+.d-srcitem .stake{font-size:11.5px;color:var(--ink-dim);line-height:1.5}
+.srcbadge{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;padding:2px 6px;border-radius:4px;font-weight:600;color:#fff;flex:none}
+.d-source{display:inline-flex;align-items:center;gap:6px;margin:2px 0 6px;font-family:'IBM Plex Mono',monospace;
+  font-size:11px;letter-spacing:.04em;color:var(--accent);text-decoration:none;border:1px solid var(--line2);
+  border-radius:8px;padding:7px 11px;transition:.13s}
+.d-source:hover{border-color:var(--accent);background:var(--panel2)}
+.ln-item .k{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;padding:2px 6px;border-radius:4px;
+  background:var(--line);color:var(--ink-dim);font-weight:600}
+.ln-item .k.assessed{background:rgba(217,142,43,.18);color:#b9781f}
+.ln-item .k.lead{background:rgba(214,69,99,.16);color:#c43e58}
+.ln-item .k.report{background:rgba(26,166,196,.16);color:#1488a3}
+[data-theme="dark"] .ln-item .k.assessed{color:#e6a647}[data-theme="dark"] .ln-item .k.lead{color:#e8657c}[data-theme="dark"] .ln-item .k.report{color:#54c6dc}
+/* svg shared node styles */
+.shape{fill:currentColor;fill-opacity:.18;stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
+.node .nlabel{font-family:'IBM Plex Sans',sans-serif;font-size:12.5px;fill:var(--ink);paint-order:stroke;
+  stroke:var(--panel);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none;font-weight:500}
+.node.key .nlabel{font-weight:700}
+.node{cursor:pointer}
+.node .ring{fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1.4}
+.node .kflag{fill:#d99a2b}
+.node.dim{opacity:.16}
+.node.sel .shape{fill-opacity:.42;stroke-width:3}
+.edge{fill:none;stroke-linecap:round}
+.edge.structural{stroke:var(--line-strong);stroke-width:1.6}
+.edge.assessed{stroke:#d98e2b;stroke-width:2;stroke-dasharray:9 5}
+.edge.lead{stroke:#d6455f;stroke-width:1.8;stroke-dasharray:2 6}
+.edge.report{stroke:#1aa6c4;stroke-width:1.6;stroke-dasharray:1 5}
+.edge.dim{opacity:.08}
+.edge.hl{stroke-width:3.2;filter:drop-shadow(0 0 4px currentColor)}
+@keyframes flowLead{to{stroke-dashoffset:-160}}
+@keyframes flowAssessed{to{stroke-dashoffset:-140}}
+@keyframes flowReport{to{stroke-dashoffset:-120}}
+#svg-net.flow .edge.lead{animation:flowLead 4s linear infinite}
+#svg-net.flow .edge.assessed{animation:flowAssessed 3.4s linear infinite}
+#svg-net.flow .edge.report{animation:flowReport 2.8s linear infinite}
+.elabel{font-family:'IBM Plex Mono',monospace;font-size:9.5px;fill:var(--ink-faint);text-anchor:middle;
+  paint-order:stroke;stroke:var(--stage);stroke-width:3px;pointer-events:none;opacity:0}
+.elabel.show{opacity:1}
+.treeconn{fill:none;stroke:var(--line2);stroke-width:1.6}
+.treeconn.cross{stroke:#d98e2b;stroke-dasharray:7 5;stroke-width:1.6;opacity:.8}
+.lanelab{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  fill:var(--ink-faint);font-weight:600;text-anchor:middle}
+.lanebox{fill:var(--panel);fill-opacity:.4;stroke:var(--line);stroke-width:1;rx:14}
+/* geo */
+.country{fill:var(--land);stroke:var(--land-edge);stroke-width:.6;vector-effect:non-scaling-stroke}
+.geograt{stroke:var(--grat);stroke-width:.6;fill:none;vector-effect:non-scaling-stroke}
+.regionlab{font-family:'IBM Plex Mono',monospace;font-size:15px;letter-spacing:.2em;fill:var(--ink-faint);
+  font-weight:600;text-anchor:middle;pointer-events:none;opacity:.75}
+.geostem{stroke:var(--line-strong);stroke-width:1;opacity:.5}
+.geoarc{fill:none;stroke-linecap:round}
+.geoarc.assessed{stroke:#d98e2b;stroke-width:2;stroke-dasharray:9 5}
+.geoarc.lead{stroke:#d6455f;stroke-width:1.8;stroke-dasharray:3 6}
+.arclab{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.04em;text-anchor:middle;
+  paint-order:stroke;stroke:var(--stage);stroke-width:3.5px}
+.geolabel{font-family:'IBM Plex Sans',sans-serif;font-size:12px;fill:var(--ink);paint-order:stroke;
+  stroke:var(--stage);stroke-width:3.5px;stroke-linejoin:round;pointer-events:none;font-weight:600;opacity:0;transition:opacity .12s}
+.geolabel.show{opacity:1}
+/* update modal */
+.modal-bg{position:absolute;inset:0;z-index:60;background:rgba(10,16,26,.55);backdrop-filter:blur(2px);
+  display:none;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+  width:440px;max-width:92%;padding:22px 22px 18px}
+.modal h3{margin:0 0 10px;font-size:17px;font-weight:700}
+.modal p{margin:0 0 12px;font-size:13.5px;line-height:1.55;color:var(--ink-dim)}
+.modal p b{color:var(--ink)}
+.modal-note{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.02em;color:var(--ink-faint)}
+.modal-row{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
+.mbtn{border:1px solid var(--line2);background:var(--panel2);color:var(--ink);font-family:inherit;font-size:13px;
+  font-weight:500;padding:9px 16px;border-radius:9px;cursor:pointer;transition:.13s}
+.mbtn:hover{border-color:var(--accent)}
+.mbtn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+[data-theme="dark"] .mbtn.go{color:#04222a}
+.mbtn.ghost{background:transparent}
+.spinner{width:34px;height:34px;border:3px solid var(--line2);border-top-color:var(--accent);border-radius:50%;
+  margin:6px auto 14px;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rdelta{font-size:13px;line-height:1.6;margin:4px 0}
+.rdelta .tag{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 7px;border-radius:5px;margin-right:7px;font-weight:600;color:#fff}
+.rdelta .tag.add{background:#2f9e6b}.rdelta .tag.rem{background:#d6455f}.rdelta .tag.upd{background:#1aa6c4}
+.rlist{font-size:12.5px;color:var(--ink-dim);margin:2px 0 10px;padding-left:4px}
+.rerr{color:#d6455f;font-size:13px;line-height:1.55}
+
+</style>
+</head>
+<body>
+<div class="classbar">// UNCLASSIFIED // TRAINING SCENARIO //</div>
+<header>
+  <div class="brand">
+    <span class="t">Project Forward — Link Analysis</span>
+    <span class="s">MPAI-7990 · Intelligence Visualization</span>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="net"><span class="dot"></span>Link Network</button>
+    <button class="tab" data-tab="tree"><span class="dot"></span>Command &amp; Org</button>
+    <button class="tab" data-tab="geo"><span class="dot"></span>Geographic</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="themebtn" id="themebtn"><span id="theme-ico"></span><span id="theme-txt">DARK</span></button>
+</header>
+
+<div class="stage">
+  <!-- ===================== NETWORK ===================== -->
+  <section class="view active" id="view-net">
+    <div class="toolbar">
+      <button class="tbtn on" id="btn-organize">Organized</button>
+      <button class="tbtn" id="btn-explore">Explore</button>
+      <button class="tbtn" id="btn-elabels">Edge labels <span class="mut">off</span></button>
+      <button class="tbtn on" id="btn-flow">Flow <span class="mut">on</span></button>
+      <button class="tbtn" id="btn-fitnet">Reset view</button>
+      <button class="tbtn" id="btn-update">↻ Update Chart Data</button>
+    </div>
+    <svg class="canvas" id="svg-net"></svg>
+    <div class="legend" id="legend">
+      <div class="grp" id="leg-clusters"><h5>Affiliation — click to filter</h5></div>
+      <div class="grp" id="leg-edges"><h5>Relationship</h5></div>
+    </div>
+    <div class="hint">Click a node for its profile · drag to reposition · scroll to zoom</div>
+  </section>
+
+  <!-- ===================== TREE ===================== -->
+  <section class="view" id="view-tree">
+    <div class="toolbar">
+      <button class="tbtn" id="btn-fittree">Reset view</button>
+      <button class="tbtn" id="btn-treelinks">Cross-links <span class="mut">on</span></button>
+    </div>
+    <svg class="canvas" id="svg-tree"></svg>
+    <div class="hint">Same entities, arranged by command &amp; reporting structure · click any node for its profile</div>
+  </section>
+
+  <!-- ===================== GEO ===================== -->
+  <section class="view" id="view-geo">
+    <div class="toolbar">
+      <button class="tbtn" id="geo-world">World</button>
+      <button class="tbtn" id="geo-dc">D.C. Metro</button>
+      <button class="tbtn" id="geo-cn">Shenzhen</button>
+      <button class="tbtn" id="geo-arcs">Cross-theater arcs <span class="mut">on</span></button>
+    </div>
+    <svg class="canvas" id="svg-geo"></svg>
+    <div class="hint">Scroll to zoom · drag to pan · co-located D.C. entities fan out · click a node for its profile</div>
+  </section>
+
+  <!-- ===================== DETAIL PANEL (shared) ===================== -->
+  <aside class="detail" id="detail">
+    <div class="x" id="detail-x">✕</div>
+    <div class="dbody" id="detail-body"></div>
+  </aside>
+
+  <!-- ===================== UPDATE MODAL ===================== -->
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal" id="modal">
+      <div id="modal-confirm">
+        <h3>Update Chart Data?</h3>
+        <p>This will pull current data from the Notion workspace and rebuild the chart. <b>Any manual changes — node positions you've dragged, and the current view — will be reset.</b> Entities removed in Notion will disappear; newly added entities will be placed in a holding area for you to file.</p>
+        <p class="modal-note">Runs against your connected Notion workspace. Requires this chart to be open inside Claude with the Notion connector enabled.</p>
+        <div class="modal-row">
+          <button class="mbtn ghost" id="modal-cancel">Cancel</button>
+          <button class="mbtn go" id="modal-go">Yes, pull from Notion</button>
+        </div>
+      </div>
+      <div id="modal-working" style="display:none">
+        <h3>Pulling from Notion…</h3>
+        <div class="spinner"></div>
+        <p id="modal-working-msg" class="modal-note">Querying Actor Cards and Sources &amp; Evidence…</p>
+      </div>
+      <div id="modal-result" style="display:none">
+        <h3 id="modal-result-title">Chart updated</h3>
+        <div id="modal-result-body"></div>
+        <div class="modal-row"><button class="mbtn go" id="modal-done">Done</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const WORLD = {"f":[{"n":"Fiji","p":[[[[180,-16.1],[180,-16.6],[178.7,-17.0],[179.4,-16.4],[180,-16.1]]],[[[178.1,-17.5],[178.7,-17.6],[178.6,-18.2],[177.4,-18.2],[177.7,-17.4],[178.1,-17.5]]],[[[-179.8,-16.0],[-180,-16.6],[-180,-16.1],[-179.8,-16.0]]]]},{"n":"United Republic of Tanzania","p":[[[[33.9,-0.9],[37.7,-3.1],[39.2,-4.7],[38.8,-6.5],[39.4,-6.8],[39.2,-8.5],[40.3,-10.3],[36.5,-11.7],[34.6,-11.5],[33.7,-9.4],[30.7,-8.3],[29.6,-6.5],[29.3,-4.5],[30.8,-3.4],[30.4,-1.1],[31.9,-1.0],[33.9,-0.9]]]]},{"n":"Western Sahara","p":[[[[-8.7,27.7],[-8.7,25.9],[-12.0,25.9],[-11.9,23.4],[-12.9,23.3],[-12.9,21.3],[-17.1,21.0],[-14.8,21.5],[-13.9,23.7],[-12.5,24.8],[-11.4,26.9],[-8.8,27.1],[-8.8,27.7],[-8.7,27.7]]]]},{"n":"Canada","p":[[[[-122.8,49],[-127.4,50.8],[-127.9,52.3],[-130.5,54.3],[-130.0,55.9],[-131.7,56.6],[-135.5,59.8],[-137.5,58.9],[-139.0,60],[-141.0,60.3],[-141.0,69.7],[-136.5,68.9],[-129.8,70.2],[-129.1,69.8],[-128.1,70.5],[-125.8,69.5],[-124.4,70.2],[-124.3,69.4],[-122.7,69.9],[-115.2,68.9],[-113.9,68.4],[-115.3,67.9],[-113.5,67.7],[-109.9,68.0],[-108.9,67.4],[-107.8,67.9],[-108.8,68.3],[-108.2,68.7],[-106.2,68.8],[-101.5,67.6],[-98.4,67.8],[-98.6,68.4],[-97.7,68.6],[-96.1,68.2],[-96.1,67.3],[-94.2,69.1],[-96.5,70.1],[-96.4,71.2],[-95.2,71.9],[-92.9,71.3],[-91.5,70.2],[-92.4,69.7],[-90.5,69.5],[-90.6,68.5],[-89.2,69.3],[-88.0,68.6],[-88.3,67.9],[-87.4,67.2],[-85.6,68.8],[-85.5,69.9],[-82.6,69.7],[-81.2,68.7],[-82.0,68.1],[-81.4,67.1],[-83.3,66.4],[-85.8,66.6],[-87.3,64.8],[-93.2,62.0],[-94.6,60.1],[-94.7,58.9],[-93.2,58.8],[-92.3,57.1],[-90.9,57.3],[-85.0,55.3],[-82.3,55.1],[-82.1,53.3],[-79.9,51.2],[-78.6,52.6],[-79.8,54.7],[-78.2,55.1],[-76.5,56.5],[-77.3,58.1],[-78.5,58.8],[-77.3,59.9],[-78.1,62.3],[-73.8,62.4],[-71.4,61.1],[-69.6,61.1],[-69.3,59.0],[-67.6,58.2],[-64.6,60.3],[-61.4,57.0],[-61.8,56.3],[-57.3,54.6],[-55.8,53.3],[-55.7,52.1],[-60.0,50.2],[-66.4,50.2],[-71.1,46.8],[-68.7,48.3],[-65.1,49.2],[-64.2,48.7],[-65.1,48.1],[-64.5,46.2],[-61.5,45.9],[-60.5,47.0],[-59.8,45.9],[-66.1,43.6],[-66.2,44.5],[-64.4,45.3],[-67.1,45.1],[-67.8,45.7],[-67.8,47.1],[-69.2,47.4],[-71.5,45.0],[-74.9,45.0],[-76.8,43.6],[-79.2,43.5],[-78.9,42.9],[-82.7,41.7],[-83.1,42.1],[-82.1,43.6],[-82.6,45.3],[-88.4,48.3],[-91.6,48.1],[-94.6,48.8],[-94.8,49.4],[-120,49],[-122.8,49]]],[[[-84.0,62.5],[-81.9,62.9],[-83.8,62.2],[-84.0,62.5]]],[[[-79.8,72.8],[-80.8,73.7],[-78.1,73.7],[-76.3,72.8],[-79.5,72.7],[-79.8,72.8]]],[[[-80.3,62.1],[-79.5,62.4],[-79.7,61.6],[-80.4,62.0],[-80.3,62.1]]],[[[-93.6,75.0],[-96.8,74.9],[-96.3,75.4],[-94.0,75.3],[-93.6,75.0]]],[[[-93.8,77.5],[-96.4,77.8],[-93.7,77.6],[-93.8,77.5]]],[[[-96.8,78.8],[-95.6,78.4],[-97.3,77.9],[-98.6,78.5],[-97.3,78.8],[-96.8,78.8]]],[[[-88.2,74.4],[-92.4,74.8],[-92.9,75.9],[-96.0,76.4],[-97.1,76.8],[-96.7,77.2],[-91.6,76.8],[-89.2,75.6],[-81.1,75.7],[-79.8,74.9],[-80.5,74.7],[-86.1,74.4],[-88.2,74.4]]],[[[-111.3,78.2],[-109.9,78.0],[-112.1,77.4],[-113.5,77.7],[-112.7,78.1],[-111.3,78.2]]],[[[-55.6,51.3],[-56.8,49.8],[-56.1,50.2],[-55.5,49.9],[-55.8,49.6],[-53.5,49.2],[-53.8,48.5],[-53.1,48.7],[-52.6,47.5],[-53.1,46.7],[-54.2,46.8],[-54.2,47.8],[-55.4,46.9],[-56.0,46.9],[-55.3,47.4],[-56.3,47.6],[-59.3,47.6],[-57.4,50.7],[-55.4,51.6],[-55.6,51.3]]],[[[-83.9,65.1],[-80.1,63.7],[-81.0,63.4],[-83.1,64.1],[-85.5,63.1],[-87.2,63.5],[-86.4,64.0],[-85.9,65.7],[-84.5,65.4],[-83.9,65.1]]],[[[-78.8,72.4],[-77.8,72.7],[-74.2,71.8],[-74.1,71.3],[-72.2,71.6],[-68.8,70.5],[-67.0,69.2],[-68.8,68.7],[-61.9,66.9],[-63.9,65.0],[-66.7,66.4],[-68.0,66.3],[-68.1,65.7],[-65.3,64.4],[-64.7,63.4],[-65.0,62.7],[-68.8,63.7],[-66.2,61.9],[-71.0,62.9],[-74.8,64.7],[-77.7,64.2],[-78.6,64.6],[-77.9,65.3],[-74.0,65.5],[-74.3,65.8],[-72.7,67.3],[-73.3,68.1],[-76.9,68.9],[-76.2,69.1],[-77.3,69.8],[-79.0,70.2],[-81.3,69.7],[-89.5,70.8],[-88.5,71.2],[-89.9,71.2],[-90.2,72.2],[-88.4,73.5],[-85.8,73.8],[-86.6,73.2],[-85.8,72.5],[-84.9,73.3],[-82.3,73.8],[-80.6,72.7],[-80.7,72.1],[-78.8,72.4]]],[[[-94.5,74.1],[-90.5,73.9],[-94.3,72.0],[-95.4,72.1],[-96.0,72.9],[-95.5,73.9],[-94.5,74.1]]],[[[-122.9,76.1],[-119.1,77.5],[-116.2,77.6],[-117.1,76.5],[-121.5,75.9],[-122.9,76.1]]],[[[-132.7,54.0],[-131.7,54.1],[-131.6,52.2],[-133.1,53.4],[-133.2,54.2],[-132.7,54.0]]],[[[-105.5,79.3],[-100.8,78.8],[-99.7,77.9],[-105.2,78.4],[-104.2,78.7],[-105.4,78.9],[-105.5,79.3]]],[[[-123.5,48.5],[-128.1,50.0],[-128.4,50.8],[-125.8,50.3],[-123.9,49.1],[-123.5,48.5]]],[[[-121.5,74.4],[-115.5,73.5],[-123.1,70.9],[-125.9,71.9],[-123.9,73.7],[-124.9,74.3],[-121.5,74.4]]],[[[-107.8,75.8],[-105.9,76.0],[-106.3,75.0],[-112.2,74.4],[-113.9,74.7],[-111.8,75.2],[-117.7,75.2],[-115.4,76.5],[-110.8,75.5],[-109.1,75.5],[-110.5,76.4],[-109.6,76.8],[-108.2,76.2],[-107.8,75.8]]],[[[-106.5,73.1],[-105.4,72.7],[-104.5,71.0],[-101.0,70.0],[-101.1,69.6],[-102.7,69.5],[-102.4,68.8],[-106.0,69.2],[-113.3,68.5],[-117.3,70.0],[-112.4,70.4],[-117.9,70.5],[-118.4,70.9],[-116.1,71.3],[-119.4,71.6],[-118.6,72.3],[-115.2,73.3],[-114.2,73.1],[-114.7,72.7],[-112.4,73.0],[-111.1,72.5],[-109.9,73.0],[-108.2,71.7],[-107.7,72.1],[-108.4,73.1],[-107.5,73.2],[-106.5,73.1]]],[[[-100.4,72.7],[-101.5,73.4],[-97.4,73.8],[-97.1,73.5],[-98.1,73.0],[-96.5,72.6],[-96.7,71.7],[-98.4,71.3],[-102.5,72.8],[-100.4,72.7]]],[[[-106.6,73.6],[-104.5,73.4],[-105.4,72.8],[-106.9,73.5],[-106.6,73.6]]],[[[-98.5,76.7],[-97.7,76.3],[-98.2,75],[-100.9,75.1],[-100.9,75.6],[-102.5,75.6],[-102.6,76.3],[-98.6,76.6],[-98.5,76.7]]],[[[-96.0,80.6],[-92.4,81.3],[-85.8,79.3],[-89.0,78.3],[-92.9,78.3],[-94.0,78.8],[-93.1,79.4],[-95.0,79.4],[-96.7,80.2],[-96.0,80.6]]],[[[-91.6,81.9],[-76.2,83.2],[-61.9,82.6],[-67.7,81.5],[-65.5,81.5],[-71.2,79.8],[-76.9,79.3],[-75.5,79.2],[-76.2,79.0],[-75.4,78.5],[-79.8,77.2],[-77.9,76.8],[-80.6,76.2],[-89.5,76.5],[-89.6,77.0],[-87.8,77.2],[-88.3,77.9],[-85.0,77.5],[-88.0,78.4],[-85.1,79.3],[-86.9,80.3],[-81.8,80.5],[-87.6,80.5],[-91.4,81.6],[-91.6,81.9]]],[[[-75.2,67.4],[-77.0,67.1],[-77.2,67.6],[-75.9,68.3],[-75.1,67.6],[-75.2,67.4]]],[[[-96.3,69.5],[-95.6,69.1],[-96.3,68.8],[-99.8,69.4],[-98.2,70.1],[-96.6,69.7],[-96.3,69.5]]],[[[-64.5,49.9],[-61.8,49.3],[-63.6,49.4],[-64.5,49.9]]],[[[-64.0,47.0],[-62.0,46.4],[-62.5,46.0],[-64.4,46.7],[-64.0,47.0]]]]},{"n":"United States of America","p":[[[[-122.8,49],[-94.8,49.4],[-94.6,48.8],[-91.6,48.1],[-88.4,48.3],[-82.6,45.3],[-82.1,43.6],[-83.1,42.1],[-82.7,41.7],[-78.9,42.9],[-79.2,43.5],[-76.8,43.6],[-74.9,45.0],[-71.5,45.0],[-69.2,47.4],[-67.8,47.1],[-67.8,45.7],[-67.0,44.8],[-70.1,43.7],[-70.8,42.3],[-70.0,41.6],[-74.0,40.8],[-74.9,38.9],[-75.5,39.5],[-75.1,38.4],[-75.9,37.2],[-76.3,39.1],[-76.3,38.1],[-77.0,38.2],[-76.3,37.9],[-75.7,35.6],[-81.3,31.4],[-80.1,26.9],[-80.7,25.1],[-82.7,27.5],[-82.9,29.1],[-84.1,30.1],[-85.1,29.6],[-86.4,30.4],[-89.2,30.3],[-89.2,29.3],[-90.2,29.1],[-91.6,29.7],[-94.7,29.5],[-97.1,27.8],[-97.5,25.8],[-99.0,26.4],[-101.0,29.4],[-102.5,29.8],[-103.1,29.0],[-103.9,29.3],[-106.5,31.8],[-111.0,31.3],[-114.7,32.7],[-117.1,32.5],[-118.5,34.0],[-120.6,34.6],[-124.4,40.3],[-123.9,45.5],[-124.7,48.2],[-123.1,48.0],[-122.6,47.1],[-122.5,48.2],[-122.8,49]]],[[[-155.4,20.1],[-154.8,19.5],[-155.7,18.9],[-155.8,20.2],[-155.4,20.1]]],[[[-158.0,21.7],[-157.7,21.3],[-158.3,21.6],[-158.0,21.7]]],[[[-166.5,60.4],[-165.6,59.9],[-167.5,60.2],[-166.5,60.4]]],[[[-153.2,58.0],[-152.1,57.6],[-154.0,56.7],[-154.7,57.5],[-153.8,57.8],[-153.2,58.0]]],[[[-141.0,69.7],[-141.0,60.3],[-139.0,60],[-137.5,58.9],[-135.5,59.8],[-131.7,56.6],[-130.0,55.9],[-130.5,54.8],[-132.0,55.5],[-134.1,58.1],[-136.6,58.2],[-142.6,60.1],[-147.1,60.9],[-148.2,60.7],[-148.0,60.0],[-151.7,59.2],[-151.4,60.7],[-150.3,61.0],[-150.6,61.3],[-154.0,59.4],[-153.3,58.9],[-154.2,58.1],[-158.4,56.0],[-164.8,54.4],[-158.7,57.0],[-157.0,58.9],[-159.1,58.4],[-160.4,59.1],[-162.0,58.7],[-161.9,59.6],[-162.5,60.0],[-163.8,59.8],[-165.3,60.5],[-166.1,61.5],[-165.7,62.1],[-164.6,63.1],[-160.8,63.8],[-161.5,64.4],[-160.8,64.8],[-165.0,64.4],[-168.1,65.7],[-164.5,66.6],[-161.7,66.1],[-166.8,68.4],[-166.2,68.9],[-164.4,68.9],[-161.9,70.3],[-156.6,71.4],[-154.3,70.7],[-142.1,69.9],[-141.0,69.7]]],[[[-171.7,63.8],[-168.7,63.3],[-171.8,63.4],[-171.7,63.8]]]]},{"n":"Kazakhstan","p":[[[[87.4,49.2],[85.8,48.5],[85.2,47.0],[83.2,47.3],[82.5,45.5],[80.0,44.9],[80.9,43.2],[80.2,42.9],[80.3,42.3],[74.2,43.3],[73.5,42.5],[71.2,42.7],[68.3,40.7],[66.7,41.2],[66.0,42.0],[66.1,43.0],[64.9,43.7],[62.0,43.5],[58.5,45.6],[55.9,45.0],[56.0,41.3],[54.1,42.3],[52.5,41.8],[52.5,42.8],[51.3,43.1],[50.3,44.6],[53.0,45.3],[53.0,46.9],[49.1,46.4],[48.1,47.7],[46.5,48.4],[47.5,50.5],[48.6,49.9],[48.7,50.6],[50.8,51.7],[55.7,50.6],[58.4,51.1],[59.6,50.5],[61.3,50.8],[61.6,51.3],[60.0,52.0],[61.7,53.0],[61.0,53.7],[61.4,54.0],[69.1,55.4],[70.9,55.2],[71.2,54.1],[72.2,54.4],[73.5,54.0],[73.4,53.5],[76.9,54.5],[76.5,54.2],[80.0,50.9],[80.6,51.4],[81.9,50.8],[83.4,51.1],[85.5,49.7],[86.8,49.8],[87.4,49.2]]]]},{"n":"Uzbekistan","p":[[[[56.0,41.3],[55.9,45.0],[58.5,45.6],[62.0,43.5],[64.9,43.7],[66.1,43.0],[66.0,42.0],[66.7,41.2],[68.6,40.7],[71.0,42.3],[70.4,41.5],[73.1,40.9],[71.8,40.1],[70.6,40.2],[70.7,41.0],[69.3,40.7],[68.5,39.5],[67.7,39.6],[67.4,39.1],[68.4,38.2],[67.8,37.1],[66.5,37.4],[66.5,38.0],[64.2,38.9],[61.9,41.1],[60.1,41.4],[60.0,42.2],[58.6,42.8],[56.9,41.8],[57.1,41.3],[56.0,41.3]]]]},{"n":"Papua New Guinea","p":[[[[141.0,-2.6],[144.6,-3.9],[146.0,-5.5],[147.6,-6.1],[147.9,-6.6],[147.0,-6.7],[147.2,-7.4],[150.8,-10.3],[150.0,-10.7],[147.9,-10.1],[146.0,-8.1],[144.7,-7.6],[143.3,-8.2],[143.4,-9.0],[141.0,-9.1],[141.0,-5.9],[141.0,-2.6]]],[[[152.6,-3.7],[152.8,-4.8],[152.4,-3.8],[150.7,-2.7],[152.2,-3.2],[152.6,-3.7]]],[[[151.3,-5.8],[149.7,-6.3],[148.4,-5.4],[149.8,-5.5],[150.1,-5.0],[150.8,-5.5],[152.1,-4.1],[152.3,-4.9],[151.5,-5.6],[151.3,-5.8]]],[[[154.8,-5.3],[156.0,-6.5],[155.6,-6.9],[155.2,-6.5],[154.7,-5.0],[154.8,-5.3]]]]},{"n":"Indonesia","p":[[[[141.0,-2.6],[141.0,-9.1],[140.1,-8.3],[137.6,-8.4],[138.7,-7.3],[137.9,-5.4],[133.7,-3.5],[133.0,-4.1],[132.0,-2.8],[133.7,-2.2],[132.2,-2.2],[130.5,-0.9],[132.4,-0.4],[134.0,-0.8],[134.4,-2.8],[135.5,-3.4],[137.4,-1.7],[139.9,-2.4],[141.0,-2.6]]],[[[125.0,-8.9],[124.4,-10.1],[123.6,-10.4],[124.0,-9.3],[125.0,-8.9]]],[[[134.2,-6.9],[134.5,-5.4],[134.7,-6.2],[134.2,-6.9]]],[[[117.9,4.1],[117.3,3.2],[119.0,0.9],[117.8,0.8],[116.1,-4.0],[114.9,-4.1],[113.3,-3.1],[112.1,-3.5],[110.2,-2.9],[110.1,-1.6],[109.1,-0.5],[109.1,1.3],[109.7,2.0],[110.5,0.8],[114.6,1.4],[115.9,4.3],[117.0,4.3],[117.9,4.1]]],[[[129.4,-2.8],[130.5,-3.1],[130.8,-3.9],[127.9,-3.4],[128.1,-2.8],[129.4,-2.8]]],[[[126.9,-3.8],[126.0,-3.2],[127.2,-3.5],[126.9,-3.8]]],[[[127.9,2.2],[128.7,1.1],[128.6,0.3],[128.1,0.4],[128.4,-0.8],[127.7,-0.3],[127.6,1.8],[127.9,2.2]]],[[[122.9,0.9],[125.1,1.6],[124.4,0.4],[121.1,0.4],[120.2,0.2],[120.0,-0.5],[120.9,-1.4],[123.3,-0.6],[123.3,-1.1],[121.5,-1.9],[123.2,-5.3],[122.2,-5.3],[122.7,-4.5],[121.7,-4.9],[121.0,-2.6],[120.3,-2.9],[120.4,-5.5],[119.8,-5.7],[119.5,-3.5],[118.8,-2.8],[120.0,0.6],[120.9,1.3],[121.7,1.0],[122.9,0.9]]],[[[120.3,-10.3],[119.0,-9.6],[119.9,-9.4],[120.7,-10.2],[120.3,-10.3]]],[[[121.3,-8.5],[122.9,-8.1],[122.8,-8.6],[121.3,-8.9],[119.9,-8.8],[120.7,-8.2],[121.3,-8.5]]],[[[118.3,-8.4],[119.1,-8.7],[116.7,-9.0],[117.9,-8.1],[118.3,-8.4]]],[[[108.5,-6.4],[112.6,-6.9],[113.0,-7.6],[115.7,-8.4],[114.6,-8.8],[106.5,-7.4],[105.4,-6.9],[106.1,-5.9],[108.1,-6.3],[108.5,-6.4]]],[[[104.4,-1.1],[106.1,-3.1],[105.8,-5.9],[104.7,-5.9],[101.4,-2.8],[98.6,1.8],[95.3,5.5],[97.5,5.2],[100.6,2.1],[101.7,2.1],[103.8,0.1],[103.4,-0.7],[104.0,-1.1],[104.4,-1.1]]]]},{"n":"Argentina","p":[[[[-68.6,-52.6],[-67.8,-53.9],[-65.0,-54.7],[-65.5,-55.2],[-68.6,-54.9],[-68.6,-52.6]]],[[[-57.6,-30.2],[-58.5,-34.4],[-57.2,-35.3],[-56.8,-36.9],[-57.7,-38.2],[-62.3,-38.8],[-62.1,-40.7],[-65.1,-41.1],[-65.0,-42.1],[-63.8,-42.0],[-63.5,-42.6],[-65.2,-43.5],[-65.6,-45.0],[-67.3,-45.6],[-67.6,-46.3],[-65.6,-47.2],[-69.1,-50.7],[-68.1,-52.3],[-71.9,-52.0],[-72.3,-50.7],[-73.3,-50.4],[-73.4,-49.3],[-72.6,-48.9],[-71.7,-45.0],[-71.2,-44.8],[-72.1,-42.3],[-71.4,-38.9],[-70.8,-38.6],[-71.1,-36.7],[-69.8,-34.2],[-70.5,-31.4],[-69.7,-28.5],[-68.3,-26.9],[-68.4,-24.5],[-67.3,-24.0],[-66.3,-21.8],[-64.4,-22.8],[-64.0,-22.0],[-62.8,-22.0],[-60.8,-23.9],[-57.8,-25.2],[-58.6,-27.1],[-55.7,-27.4],[-54.1,-25.5],[-53.6,-26.9],[-56.3,-28.9],[-57.6,-30.2]]]]},{"n":"Chile","p":[[[[-68.6,-52.6],[-68.6,-54.9],[-67.0,-54.9],[-68.6,-55.6],[-71.0,-55.1],[-74.7,-52.8],[-71.1,-54.1],[-69.3,-52.5],[-68.6,-52.6]]],[[[-69.6,-17.6],[-68.4,-19.4],[-68.8,-20.4],[-67.8,-22.9],[-67.0,-23.0],[-67.3,-24.0],[-68.4,-24.5],[-68.3,-26.9],[-69.7,-28.5],[-70.5,-31.4],[-69.8,-34.2],[-71.1,-36.7],[-70.8,-38.6],[-71.4,-38.9],[-72.1,-42.3],[-71.2,-44.8],[-71.7,-45.0],[-72.6,-48.9],[-73.4,-49.3],[-73.3,-50.4],[-72.3,-50.7],[-71.9,-52.0],[-68.6,-52.3],[-70.8,-52.9],[-71.0,-53.8],[-72.6,-53.5],[-74.9,-52.3],[-75.6,-48.7],[-74.1,-46.9],[-75.6,-46.6],[-74.7,-45.8],[-74.4,-44.1],[-73.2,-44.5],[-72.7,-42.4],[-73.4,-42.1],[-73.7,-43.4],[-74.3,-43.2],[-73.2,-39.3],[-73.6,-37.2],[-71.4,-32.4],[-71.5,-28.9],[-70.1,-21.4],[-70.4,-18.3],[-69.9,-18.1],[-69.6,-17.6]]]]},{"n":"Democratic Republic of the Congo","p":[[[[29.3,-4.5],[29.6,-6.5],[30.7,-8.3],[28.7,-8.5],[28.4,-11.8],[29.6,-12.2],[29.7,-13.3],[27.2,-11.6],[22.2,-11.1],[21.7,-7.3],[20.1,-6.9],[19.0,-8.0],[17.5,-8.1],[16.3,-5.9],[12.2,-5.8],[12.6,-5.0],[13.6,-4.5],[14.6,-5.0],[15.8,-3.9],[16.4,-1.7],[17.6,-0.4],[18.5,4.2],[19.5,5.0],[22.4,4.0],[22.8,4.7],[25.7,5.3],[27.4,5.2],[28.4,4.3],[29.7,4.6],[31.2,2.2],[29.9,0.6],[29.3,-3.3],[29.3,-4.5]]]]},{"n":"Somalia","p":[[[[41.6,-1.7],[41.0,-0.9],[41.0,2.8],[42.1,4.2],[45.0,5.0],[48.5,8.8],[48.9,11.4],[51.1,12.0],[50.6,9.2],[48.6,5.3],[41.8,-1.4],[41.6,-1.7]]]]},{"n":"Kenya","p":[[[[39.2,-4.7],[37.7,-3.1],[33.9,-0.9],[35.0,1.9],[34.0,4.2],[35.3,5.5],[36.2,4.4],[38.1,3.6],[39.6,3.4],[40.8,4.3],[41.9,3.9],[41.0,2.8],[41.0,-0.9],[41.6,-1.7],[40.3,-2.6],[39.6,-4.3],[39.2,-4.7]]]]},{"n":"Sudan","p":[[[[24.6,8.2],[23.5,9.0],[23.6,10.1],[21.9,12.6],[23.0,15.7],[23.9,15.6],[23.8,19.6],[25,20.0],[25,22],[36.9,22],[37.5,18.6],[38.4,18.0],[36.9,17.0],[36.3,13.6],[34.3,10.6],[34.0,8.7],[33.2,12.2],[32.7,12.2],[32.1,12.0],[32.4,11.1],[31.4,9.8],[30.0,10.3],[29.0,9.4],[28.0,9.4],[25.1,10.3],[23.9,8.6],[24.6,8.2]]]]},{"n":"Chad","p":[[[[23.8,19.6],[23.9,15.6],[23.0,15.7],[21.9,12.6],[22.9,11.1],[20.1,9.0],[18.8,9.0],[18.0,7.9],[15.3,7.4],[15.0,8.8],[14.0,9.5],[14.2,10.0],[15.5,10.0],[14.6,13.3],[13.5,14.4],[15.2,16.6],[15.9,20.4],[15.1,21.3],[14.9,22.9],[15.9,23.4],[19.8,21.5],[23.8,19.6]]]]},{"n":"Haiti","p":[[[[-71.7,19.7],[-71.7,18.0],[-73.9,18.0],[-74.4,18.7],[-72.3,18.7],[-73.4,19.6],[-72.6,19.9],[-71.7,19.7]]]]},{"n":"Dominican Republic","p":[[[[-71.7,18.0],[-71.6,19.9],[-68.3,18.6],[-71.7,17.8],[-71.7,18.0]]]]},{"n":"Russia","p":[[[[178.7,71.1],[180,71.5],[180,70.8],[178.9,70.8],[178.7,71.1]]],[[[49.1,46.4],[46.7,44.6],[48.6,41.8],[47.8,41.2],[45.5,42.5],[40.0,43.4],[36.7,45.2],[38.2,46.2],[37.7,46.6],[39.1,47.0],[38.3,47.5],[39.7,47.9],[40.1,49.6],[35.4,50.6],[33.8,52.3],[31.8,52.1],[31.3,53.1],[32.7,53.4],[30.8,54.8],[30.9,55.6],[28.2,56.2],[27.3,57.5],[27.4,58.7],[29.1,60.0],[28.1,60.5],[31.5,62.9],[30.0,63.6],[30.4,64.2],[29.5,64.9],[30.2,65.8],[29.1,66.9],[30.0,67.7],[28.4,68.4],[28.6,69.1],[32.1,69.9],[41.1,67.5],[41.1,66.8],[38.4,66.0],[33.2,66.6],[34.8,65.9],[34.9,64.4],[37.0,63.8],[36.5,64.8],[37.2,65.1],[39.6,64.5],[40.4,64.8],[39.8,65.5],[42.1,66.5],[43.9,66.1],[44.5,66.8],[43.7,67.4],[44.2,68.0],[43.5,68.6],[46.2,68.2],[46.8,67.7],[45.6,67.6],[45.6,67.0],[46.3,66.7],[53.7,68.9],[54.5,68.8],[53.5,68.2],[58.8,68.9],[59.9,68.3],[61.1,68.9],[60.0,69.5],[60.5,69.8],[68.5,68.1],[69.2,68.6],[66.9,69.5],[67.3,69.9],[66.7,71.0],[69.2,72.8],[72.6,72.8],[72.8,72.2],[71.8,71.4],[72.8,70.4],[72.6,69.0],[73.7,68.4],[71.3,66.3],[72.4,66.2],[75.1,67.8],[74.5,68.3],[74.9,69.0],[73.6,69.6],[74.4,70.6],[73.1,71.4],[74.9,72.1],[74.7,72.8],[75.7,72.3],[75.3,71.3],[76.4,71.2],[75.9,71.9],[77.6,72.3],[81.5,71.8],[80.5,73.6],[86.8,73.9],[86.0,74.5],[87.2,75.1],[100.8,76.4],[102.0,77.3],[104.4,77.7],[106.1,77.4],[104.7,77.1],[107.0,77.0],[107.2,76.5],[111.1,76.7],[114.1,75.8],[113.9,75.3],[109.4,74.2],[113.0,74.0],[113.5,73.3],[118.8,73.6],[119.0,73.1],[127.0,73.6],[128.6,73.0],[129.1,72.4],[128.5,72.0],[129.7,71.2],[131.3,70.8],[132.3,71.8],[139.9,71.5],[139.1,72.4],[140.5,72.8],[149.5,72.2],[153.0,70.8],[159.0,70.9],[159.8,70.5],[159.7,69.7],[160.9,69.4],[167.8,69.6],[169.6,68.7],[170.8,69.0],[170.0,69.7],[170.5,70.1],[180,69.0],[180,65.0],[177.4,64.6],[179.4,63.0],[179.2,62.3],[173.7,61.7],[170.3,59.9],[168.9,60.6],[166.3,59.8],[163.5,59.9],[162.0,58.2],[163.2,57.6],[163.1,56.2],[162.1,56.1],[161.7,55.3],[162.1,54.9],[160.4,54.3],[160.0,53.2],[158.5,53.0],[158.2,51.9],[156.8,51.0],[155.4,55.4],[155.9,56.8],[156.8,57.8],[158.4,58.1],[163.7,61.1],[164.5,62.6],[163.3,62.5],[162.7,61.6],[160.1,60.5],[159.3,61.8],[156.7,61.4],[154.2,59.8],[155.0,59.1],[151.3,58.8],[151.3,59.5],[149.8,59.7],[142.2,59.0],[135.1,54.7],[138.2,53.8],[139.9,54.2],[141.3,53.1],[140.1,48.4],[134.9,43.4],[133.5,42.8],[132.3,43.3],[130.8,42.2],[131.0,45.0],[133.1,45.1],[135.0,48.5],[131.0,47.8],[130.6,48.7],[127.7,49.8],[125.9,52.8],[123.6,53.5],[120.2,52.8],[120.7,52.0],[119.3,50.1],[117.9,49.5],[114.4,50.2],[110.7,49.1],[108.5,49.3],[106.9,50.3],[103.7,50.1],[102.3,50.5],[102.1,51.3],[98.9,52.0],[97.3,49.7],[92.2,50.8],[87.4,49.2],[83.4,51.1],[81.9,50.8],[80.6,51.4],[80.0,50.9],[76.5,54.2],[76.9,54.5],[73.4,53.5],[73.5,54.0],[72.2,54.4],[71.2,54.1],[70.9,55.2],[69.1,55.4],[61.4,54.0],[61.0,53.7],[61.7,53.0],[60.0,52.0],[61.6,51.3],[61.3,50.8],[59.6,50.5],[58.4,51.1],[55.7,50.6],[50.8,51.7],[48.7,50.6],[48.6,49.9],[47.5,50.5],[46.5,48.4],[48.1,47.7],[48.6,46.6],[49.1,46.4]]],[[[93.8,81.0],[95.9,81.3],[97.9,80.7],[100.2,79.8],[99.9,78.9],[95.0,79.0],[91.2,80.3],[93.8,81.0]]],[[[102.8,79.3],[105.4,78.7],[105.1,78.3],[99.4,77.9],[102.1,79.3],[102.8,79.3]]],[[[138.8,76.1],[145.1,75.6],[144.3,74.8],[139.0,74.6],[137.0,75.3],[137.5,75.9],[138.8,76.1]]],[[[148.2,75.3],[150.7,75.1],[148.0,74.8],[146.4,75.5],[148.2,75.3]]],[[[139.9,73.4],[142.1,73.9],[143.5,73.5],[140.0,73.3],[139.9,73.4]]],[[[44.8,80.6],[51.5,80.7],[47.6,80.0],[46.5,80.2],[47.1,80.6],[44.8,80.6]]],[[[22.7,54.3],[19.7,54.4],[21.3,55.2],[22.7,54.6],[22.7,54.3]]],[[[53.5,73.7],[55.9,74.6],[55.6,75.1],[68.2,76.9],[68.9,76.5],[68.2,76.2],[58.5,74.3],[55.4,72.4],[55.6,71.5],[57.5,70.7],[53.7,70.8],[51.6,71.5],[52.4,72.8],[54.4,73.6],[53.5,73.7]]],[[[142.9,53.7],[143.6,50.7],[144.7,49.0],[143.2,49.3],[142.6,47.9],[143.5,46.1],[142.7,46.7],[142.1,46.0],[141.7,53.3],[142.7,54.4],[142.9,53.7]]],[[[-174.9,67.2],[-175.0,66.6],[-174.3,66.3],[-174.6,67.1],[-171.9,66.9],[-169.9,66.0],[-172.5,65.4],[-173.0,64.3],[-176.0,64.9],[-176.2,65.4],[-178.4,65.4],[-178.7,66.1],[-179.9,65.9],[-179.4,65.4],[-180,65.0],[-180,69.0],[-177.6,68.2],[-174.9,67.2]]],[[[-178.7,70.9],[-180,70.8],[-179.9,71.6],[-177.7,71.1],[-178.7,70.9]]],[[[33.4,46.0],[36.5,45.5],[33.3,44.6],[33.5,45.0],[32.5,45.3],[33.6,45.9],[33.4,46.0]]]]},{"n":"The Bahamas","p":[[[[-79.0,26.8],[-77.8,26.8],[-78.9,26.4],[-79.0,26.8]]],[[[-77.8,27.0],[-77,26.6],[-77.2,25.9],[-77.8,26.9],[-77.8,27.0]]],[[[-78.2,25.2],[-77.5,23.8],[-78.4,24.6],[-78.2,25.2]]]]},{"n":"Falkland Islands","p":[[[[-61.2,-51.9],[-60,-51.2],[-57.8,-51.5],[-60.7,-52.3],[-61.2,-51.9]]]]},{"n":"Norway","p":[[[[15.1,79.7],[17.0,80.1],[21.5,79.0],[19.0,78.6],[17.1,76.8],[13.8,77.4],[14.7,77.7],[11.2,78.9],[10.4,79.7],[13.7,79.7],[15.1,79.7]]],[[[31.1,69.6],[28.6,69.1],[29.0,69.8],[27.7,70.2],[24.7,68.6],[21.2,69.4],[20.0,69.1],[19.9,68.4],[18.0,68.6],[13.6,64.8],[13.6,64.0],[12.6,64.1],[11.9,63.1],[12.6,61.3],[12.3,60.1],[11.0,58.9],[10.4,59.5],[8.4,58.3],[5.7,58.6],[5.0,62.0],[10.5,64.5],[16.4,68.6],[24.5,71.0],[28.2,71.2],[31.3,70.5],[30.0,70.2],[31.1,69.6]]],[[[27.4,80.1],[25.9,79.5],[20.1,79.6],[17.4,80.3],[25.4,80.4],[27.4,80.1]]],[[[24.7,77.9],[22.5,77.4],[20.7,77.7],[21.4,77.9],[20.8,78.3],[23.3,78.1],[24.7,77.9]]]]},{"n":"Greenland","p":[[[[-46.8,82.6],[-38.6,83.5],[-27.1,83.5],[-20.8,82.7],[-31.4,82.0],[-22.9,82.1],[-22.1,81.7],[-23.2,81.2],[-15.8,81.9],[-12.2,81.3],[-20.0,80.2],[-17.7,80.1],[-19.7,78.8],[-19.7,77.6],[-18.5,77.0],[-21.7,76.6],[-19.8,76.1],[-19.6,75.2],[-20.7,75.2],[-19.4,74.3],[-21.6,74.2],[-20.4,73.8],[-20.8,73.5],[-23.6,73.3],[-22.3,72.2],[-24.8,72.3],[-22.1,71.5],[-21.8,70.7],[-23.5,70.5],[-25.5,71.4],[-25.2,70.8],[-26.4,70.2],[-22.3,70.1],[-27.7,68.5],[-31.8,68.1],[-34.2,66.7],[-39.8,65.5],[-41.2,63.5],[-42.8,62.7],[-42.4,61.9],[-43.4,60.1],[-44.8,60.0],[-46.3,60.9],[-48.3,60.9],[-51.6,63.6],[-54.0,67.2],[-53.0,68.4],[-51.5,68.7],[-50.9,69.9],[-54.7,69.6],[-54.4,70.8],[-51.4,70.6],[-55.8,71.7],[-54.7,72.6],[-57.3,74.7],[-61.3,76.1],[-68.5,76.1],[-71.4,77.0],[-66.8,77.4],[-73.3,78.0],[-65.7,79.4],[-65.3,79.8],[-68.0,80.1],[-62.2,81.3],[-62.7,81.8],[-50.4,82.4],[-44.5,81.7],[-46.9,82.2],[-46.8,82.6]]]]},{"n":"French Southern and Antarctic Lands","p":[[[[68.9,-48.6],[70.6,-49.3],[68.7,-49.8],[68.9,-48.8],[68.9,-48.6]]]]},{"n":"East Timor","p":[[[[125.0,-8.9],[127.3,-8.4],[125.1,-9.1],[125.0,-8.9]]]]},{"n":"South Africa","p":[[[[16.3,-28.6],[16.8,-28.1],[18.5,-29.0],[19.9,-28.5],[19.9,-24.8],[20.9,-26.8],[21.6,-26.7],[23.3,-25.3],[25.7,-25.5],[25.9,-24.7],[29.4,-22.1],[31.2,-22.3],[31.8,-25.8],[31.0,-25.7],[30.7,-26.7],[31.3,-27.3],[32.8,-26.7],[32.5,-28.3],[27.5,-33.2],[19.6,-34.8],[18.2,-33.9],[18.2,-31.7],[17.1,-29.9],[16.3,-28.6]],[[29.0,-29.0],[28.5,-28.6],[27.5,-29.2],[27.0,-29.9],[27.7,-30.6],[29.3,-29.3],[29.0,-29.0]]]]},{"n":"Lesotho","p":[[[[29.0,-29.0],[28.8,-30.1],[27.7,-30.6],[27.0,-29.9],[28.5,-28.6],[29.0,-29.0]]]]},{"n":"Mexico","p":[[[[-117.1,32.5],[-114.7,32.7],[-111.0,31.3],[-106.5,31.8],[-103.9,29.3],[-103.1,29.0],[-102.5,29.8],[-101.0,29.4],[-99.0,26.4],[-97.1,25.9],[-97.9,22.4],[-95.9,18.8],[-94.4,18.1],[-90.8,19.3],[-90.5,20.7],[-89.6,21.3],[-86.8,21.3],[-87.8,18.3],[-91.5,17.3],[-90.4,16.4],[-91.7,16.1],[-92.2,14.5],[-94.7,16.2],[-96.6,15.7],[-98.0,16.1],[-105.0,19.3],[-106.0,22.8],[-109.3,25.6],[-110.6,27.9],[-111.8,28.5],[-113.1,31.2],[-114.8,31.8],[-114.7,30.2],[-111.6,26.7],[-110.7,24.3],[-109.4,23.4],[-110.0,22.8],[-112.2,24.7],[-112.3,26.0],[-115.1,27.7],[-114.2,28.6],[-116.7,31.6],[-117.1,32.5]]]]},{"n":"Uruguay","p":[[[[-57.6,-30.2],[-53.8,-32.0],[-53.2,-32.7],[-53.7,-33.2],[-53.4,-33.8],[-54.9,-35.0],[-57.8,-34.5],[-58.4,-33.9],[-57.9,-31.0],[-57.6,-30.2]]]]},{"n":"Brazil","p":[[[[-53.4,-33.8],[-53.7,-33.2],[-53.2,-32.7],[-53.8,-32.0],[-57.6,-30.2],[-53.6,-26.9],[-53.6,-26.1],[-54.6,-25.7],[-54.3,-24.0],[-55.4,-24.0],[-55.8,-22.4],[-57.9,-22.1],[-58.2,-20.2],[-57.5,-18.2],[-58.3,-17.3],[-58.2,-16.3],[-60.2,-16.3],[-60.5,-13.8],[-65.4,-11.6],[-65.3,-9.8],[-70.1,-11.1],[-70.5,-9.5],[-71.3,-10.1],[-73.2,-9.5],[-74.0,-7.5],[-73.1,-6.6],[-72.9,-5.3],[-69.9,-4.3],[-69.4,-1.1],[-70.0,0.5],[-69.2,1.0],[-69.8,1.7],[-67.5,2.0],[-67.1,1.1],[-65.5,0.8],[-63.4,2.2],[-64.3,2.5],[-64.8,4.1],[-63.1,3.8],[-61.0,4.5],[-60.7,5.2],[-59.5,4.0],[-60.0,2.8],[-59.0,1.3],[-56.0,1.8],[-56.0,2.5],[-52.9,2.1],[-51.3,4.2],[-50.0,1.7],[-50.7,0.2],[-48.6,-0.2],[-48.6,-1.2],[-47.8,-0.6],[-44.9,-1.6],[-44.6,-2.7],[-40.0,-2.9],[-35.2,-5.5],[-34.7,-7.3],[-35.1,-9.0],[-38.7,-13.1],[-39.3,-17.9],[-40.9,-21.9],[-42.0,-23.0],[-44.6,-23.4],[-47.6,-24.9],[-48.5,-25.9],[-48.9,-28.7],[-52.7,-33.2],[-53.4,-33.8]]]]},{"n":"Bolivia","p":[[[[-69.5,-11.0],[-65.3,-9.8],[-65.4,-11.6],[-60.5,-13.8],[-60.2,-16.3],[-58.2,-16.3],[-58.3,-17.3],[-57.5,-18.2],[-57.9,-20.0],[-60.0,-19.3],[-61.8,-19.6],[-62.7,-22.2],[-64.0,-22.0],[-64.4,-22.8],[-66.3,-21.8],[-67.8,-22.9],[-68.8,-20.4],[-68.4,-19.4],[-69.6,-17.6],[-68.7,-12.6],[-69.5,-11.0]]]]},{"n":"Peru","p":[[[[-69.9,-4.3],[-72.9,-5.3],[-73.1,-6.6],[-74.0,-7.5],[-73.2,-9.5],[-72.2,-10.1],[-70.5,-9.5],[-70.5,-11.0],[-69.5,-11.0],[-68.7,-12.6],[-69.6,-17.6],[-70.4,-18.3],[-76.0,-14.6],[-79.0,-8.4],[-81.2,-6.1],[-81.1,-4.0],[-80.3,-3.4],[-80.4,-4.4],[-79.2,-5.0],[-77.8,-3.0],[-75.5,-1.6],[-75.1,-0.1],[-73.1,-2.3],[-70.0,-2.7],[-70.4,-3.8],[-69.9,-4.3]]]]},{"n":"Colombia","p":[[[[-66.9,1.3],[-67.5,2.0],[-69.8,1.7],[-69.2,1.0],[-70.0,0.5],[-69.4,-1.1],[-69.9,-4.3],[-70.7,-3.7],[-70.0,-2.7],[-73.1,-2.3],[-74.4,-0.5],[-77.4,0.4],[-79.0,1.7],[-77.1,3.8],[-77.9,7.2],[-77.2,7.9],[-77.4,8.7],[-75.7,9.4],[-74.9,11.1],[-73.4,11.2],[-71.8,12.4],[-71.1,12.1],[-72.9,10.5],[-73.3,9.2],[-72.0,7.0],[-67.3,6.1],[-67.8,4.5],[-67.3,3.3],[-67.8,2.8],[-67.2,2.3],[-66.9,1.3]]]]},{"n":"Panama","p":[[[[-77.4,8.7],[-77.2,7.9],[-77.9,7.2],[-79.1,9.0],[-80.4,8.3],[-80.0,7.5],[-80.4,7.3],[-82.9,8.1],[-82.5,9.6],[-81.4,8.8],[-79.6,9.6],[-77.7,8.9],[-77.4,8.7]]]]},{"n":"Costa Rica","p":[[[[-82.5,9.6],[-83.0,8.2],[-85.0,10.1],[-85.1,9.6],[-85.7,9.9],[-85.6,11.2],[-83.7,10.9],[-83.0,10.0],[-82.5,9.6]]]]},{"n":"Nicaragua","p":[[[[-83.7,10.9],[-85.7,11.1],[-87.7,12.9],[-84.9,14.8],[-83.1,15.0],[-83.8,11.1],[-83.7,10.9]]]]},{"n":"Honduras","p":[[[[-83.1,15.0],[-84.9,14.8],[-85.8,13.8],[-86.8,13.8],[-87.0,13.0],[-89.4,14.4],[-87.9,15.9],[-85.0,16.0],[-83.4,15.3],[-83.1,15.0]]]]},{"n":"El Salvador","p":[[[[-89.4,14.4],[-87.7,13.8],[-87.9,13.1],[-90.1,13.7],[-89.6,14.4],[-89.4,14.4]]]]},{"n":"Guatemala","p":[[[[-92.2,14.5],[-91.7,16.1],[-90.4,16.4],[-91.5,17.3],[-89.1,17.8],[-89.2,15.9],[-88.2,15.7],[-90.1,13.7],[-91.7,14.1],[-92.2,14.5]]]]},{"n":"Belize","p":[[[[-89.1,17.8],[-88.3,18.5],[-88.2,17.0],[-88.9,15.9],[-89.2,17.0],[-89.1,17.8]]]]},{"n":"Venezuela","p":[[[[-60.7,5.2],[-61.0,4.5],[-63.1,3.8],[-64.8,4.1],[-64.3,2.5],[-63.4,2.2],[-66.3,0.7],[-67.8,2.8],[-67.3,3.3],[-67.8,4.5],[-67.3,6.1],[-69.4,6.1],[-70.1,7.0],[-72.4,7.4],[-72.4,8.4],[-73.3,9.2],[-72.9,10.5],[-71.3,11.8],[-72.1,9.9],[-71.3,9.1],[-71.4,11.0],[-70.2,11.4],[-69.9,12.2],[-68.2,10.6],[-64.9,10.1],[-61.9,10.7],[-62.7,10.4],[-62.4,9.9],[-59.8,8.4],[-61.4,6.0],[-60.7,5.2]]]]},{"n":"Guyana","p":[[[[-56.5,1.9],[-58.5,1.3],[-59.6,1.8],[-60.0,2.8],[-59.5,4.0],[-61.4,6.0],[-59.8,8.4],[-57.1,6.0],[-58.0,4.1],[-57.2,2.8],[-56.5,1.9]]]]},{"n":"Suriname","p":[[[[-54.5,2.3],[-56.0,2.5],[-56.0,1.8],[-56.5,1.9],[-57.9,4.8],[-57.1,6.0],[-54.0,5.8],[-54.5,4.9],[-54.3,2.7],[-54.5,2.3]]]]},{"n":"France","p":[[[[-51.7,4.2],[-52.9,2.1],[-54.5,2.3],[-54.0,5.8],[-51.8,4.6],[-51.7,4.2]]],[[[6.2,49.5],[8.1,49.0],[7.5,47.6],[6.0,46.7],[7.5,44.1],[6.5,43.1],[4.6,43.4],[1.8,42.3],[-1.5,43.0],[-1.9,43.4],[-1.2,46.0],[-3.0,47.6],[-4.5,48.0],[-4.6,48.7],[-1.6,48.6],[-1.9,49.8],[-1.0,49.3],[2.5,51.1],[5.9,49.4],[6.2,49.5]]],[[[8.7,42.6],[9.4,43.0],[9.2,41.4],[8.5,42.3],[8.7,42.6]]]]},{"n":"Ecuador","p":[[[[-75.4,-0.2],[-75.5,-1.6],[-77.8,-3.0],[-78.6,-4.5],[-79.2,-5.0],[-80.4,-4.4],[-79.8,-2.7],[-81.0,-2.2],[-80.1,0.8],[-78.9,1.4],[-75.8,0.1],[-75.4,-0.2]]]]},{"n":"Puerto Rico","p":[[[[-66.3,18.5],[-65.8,18.0],[-67.2,17.9],[-67.1,18.5],[-66.3,18.5]]]]},{"n":"Jamaica","p":[[[[-77.6,18.5],[-76.2,17.9],[-77.2,17.7],[-78.3,18.2],[-77.8,18.5],[-77.6,18.5]]]]},{"n":"Cuba","p":[[[[-82.3,23.2],[-78.3,22.5],[-74.3,20.1],[-77.8,19.9],[-77.1,20.4],[-78.7,21.6],[-81.8,22.6],[-85.0,21.9],[-82.5,23.1],[-82.3,23.2]]]]},{"n":"Zimbabwe","p":[[[[31.2,-22.3],[28.0,-21.5],[25.3,-17.7],[27.0,-17.9],[29.5,-15.6],[32.3,-16.4],[32.8,-16.7],[32.8,-19.7],[32.2,-21.1],[31.2,-22.3]]]]},{"n":"Botswana","p":[[[[29.4,-22.1],[25.9,-24.7],[25.7,-25.5],[23.3,-25.3],[20.9,-26.8],[19.9,-24.8],[19.9,-21.8],[20.9,-21.8],[20.9,-18.3],[25.3,-17.7],[28.0,-21.5],[28.8,-21.6],[29.4,-22.1]]]]},{"n":"Namibia","p":[[[[19.9,-24.8],[19.9,-28.5],[18.5,-29.0],[16.8,-28.1],[16.3,-28.6],[15.2,-27.1],[14.3,-22.1],[11.7,-17.3],[12.8,-16.9],[19.0,-17.8],[25.1,-17.6],[23.6,-18.3],[23.2,-17.9],[20.9,-18.3],[20.9,-21.8],[19.9,-21.8],[19.9,-24.8]]]]},{"n":"Senegal","p":[[[[-16.7,13.6],[-17.6,14.7],[-16.1,16.5],[-15.1,16.6],[-13.4,16.0],[-12.2,14.6],[-11.5,12.4],[-16.7,12.4],[-16.8,13.2],[-13.8,13.5],[-15.6,13.6],[-16.7,13.6]]]]},{"n":"Mali","p":[[[[-11.5,12.4],[-12.2,14.6],[-11.7,15.4],[-5.5,15.5],[-6.5,25.0],[-4.9,25.0],[3.1,19.7],[3.2,19.1],[4.3,19.2],[4.3,16.9],[3.6,15.6],[-1.1,15.0],[-3.1,13.5],[-4.0,13.5],[-5.8,10.2],[-8.0,10.2],[-9.1,12.3],[-10.2,11.8],[-11.5,12.1],[-11.5,12.4]]]]},{"n":"Mauritania","p":[[[[-17.1,21.0],[-12.9,21.3],[-12.9,23.3],[-11.9,23.4],[-12.0,25.9],[-8.7,25.9],[-8.7,27.4],[-4.9,25.0],[-6.5,25.0],[-5.5,15.5],[-11.7,15.4],[-12.2,14.6],[-14.6,16.6],[-16.5,16.1],[-16.5,20.6],[-17.1,21.0]]]]},{"n":"Benin","p":[[[[2.7,6.3],[1.9,6.1],[1.7,9.1],[0.8,10.5],[2.5,12.2],[3.6,11.7],[3.7,10.1],[2.7,7.9],[2.7,6.3]]]]},{"n":"Niger","p":[[[[14.9,22.9],[15.1,21.3],[15.9,20.4],[15.2,16.6],[13.5,14.4],[14.6,13.3],[14.2,12.5],[13.3,13.6],[12.3,13.0],[11.0,13.4],[9.0,12.8],[5.4,13.9],[4.1,13.5],[3.6,11.7],[2.2,11.9],[2.2,12.6],[1.0,12.9],[0.3,14.4],[1.4,15.3],[3.6,15.6],[4.3,16.9],[4.3,19.2],[12.0,23.5],[14.1,22.5],[14.9,22.9]]]]},{"n":"Nigeria","p":[[[[2.7,6.3],[3.7,12.6],[4.1,13.5],[5.4,13.9],[9.0,12.8],[11.0,13.4],[12.3,13.0],[13.3,13.6],[14.6,12.1],[11.7,7.0],[9.2,6.4],[8.5,4.8],[5.9,4.3],[4.3,6.3],[3.6,6.3],[2.7,6.3]]]]},{"n":"Cameroon","p":[[[[14.5,12.9],[15.5,10.0],[14.2,10.0],[14.0,9.5],[15.4,7.7],[14.5,6.2],[14.5,4.7],[15.9,3.0],[15.9,1.7],[9.6,2.3],[9.8,3.1],[8.5,4.5],[9.2,6.4],[11.7,7.0],[14.4,11.6],[14.2,12.8],[14.5,12.9]]]]},{"n":"Togo","p":[[[[0.9,11.0],[1.7,9.1],[1.9,6.1],[1.1,5.9],[0.0,11.0],[0.9,11.0]]]]},{"n":"Ghana","p":[[[[0.0,11.0],[1.1,5.9],[-2.0,4.7],[-2.9,5.0],[-3.2,6.3],[-2.6,8.2],[-2.9,11.0],[-0.4,11.1],[0.0,11.0]]]]},{"n":"Ivory Coast","p":[[[[-8.0,10.2],[-6.2,10.5],[-2.8,9.6],[-2.9,5.0],[-4.6,5.2],[-7.7,4.4],[-7.6,5.7],[-8.6,6.5],[-7.8,8.6],[-8.2,10.1],[-8.0,10.2]]]]},{"n":"Guinea","p":[[[[-13.7,12.6],[-10.2,11.8],[-9.1,12.3],[-7.8,8.6],[-9.2,7.3],[-9.8,8.5],[-10.5,8.3],[-11.1,10.0],[-12.4,9.8],[-13.2,8.9],[-15.1,11.0],[-13.7,12.2],[-13.7,12.6]]]]},{"n":"Guinea-Bissau","p":[[[[-16.7,12.4],[-13.7,12.6],[-13.7,11.8],[-15.1,11.0],[-16.6,12.2],[-16.7,12.4]]]]},{"n":"Liberia","p":[[[[-8.4,7.7],[-8.6,6.5],[-7.6,5.7],[-7.7,4.4],[-11.4,6.8],[-10.2,8.4],[-9.2,7.3],[-8.7,7.7],[-8.4,7.7]]]]},{"n":"Sierra Leone","p":[[[[-13.2,8.9],[-12.4,9.8],[-11.1,10.0],[-10.2,8.4],[-11.4,6.8],[-13.1,8.2],[-13.2,8.9]]]]},{"n":"Burkina Faso","p":[[[[-5.4,10.4],[-4.0,13.5],[-3.1,13.5],[-1.1,15.0],[0.4,14.9],[1.0,12.9],[2.2,12.6],[1.9,11.6],[0.9,11.0],[-2.9,11.0],[-2.8,9.6],[-5.0,10.2],[-5.4,10.4]]]]},{"n":"Central African Republic","p":[[[[27.4,5.2],[24.4,5.1],[22.8,4.7],[22.4,4.0],[19.5,5.0],[18.5,3.5],[17.1,3.7],[16.0,2.3],[14.5,4.7],[14.5,6.2],[15.3,7.4],[18.0,7.9],[18.8,9.0],[20.1,9.0],[22.9,11.1],[23.5,9.0],[27.2,5.6],[27.4,5.2]]]]},{"n":"Republic of the Congo","p":[[[[18.5,3.5],[17.5,-0.7],[16.4,-1.7],[15.8,-3.9],[14.6,-5.0],[12.6,-4.4],[11.9,-5.0],[11.1,-4.0],[11.9,-3.4],[11.5,-2.8],[12.6,-1.9],[14.0,-2.5],[14.3,-2.0],[13.8,0.0],[14.3,1.2],[13.3,1.3],[13.1,2.3],[15.9,1.7],[16.5,3.2],[17.8,3.6],[18.5,3.5]]]]},{"n":"Gabon","p":[[[[11.3,2.3],[13.1,2.3],[13.3,1.3],[14.3,1.2],[13.8,0.0],[14.4,-1.3],[14.0,-2.5],[12.6,-1.9],[11.8,-2.5],[11.9,-3.4],[11.1,-4.0],[8.8,-0.8],[9.5,1.0],[11.3,1.1],[11.3,2.3]]]]},{"n":"Equatorial Guinea","p":[[[[9.6,2.3],[11.3,2.3],[11.3,1.1],[9.3,1.2],[9.6,2.3]]]]},{"n":"Zambia","p":[[[[30.7,-8.3],[33.2,-9.7],[33.3,-12.4],[32.7,-13.7],[33.2,-14.0],[30.2,-14.8],[30.3,-15.5],[28.9,-16.0],[27.0,-17.9],[23.2,-17.5],[21.9,-16.1],[21.9,-12.9],[24.0,-12.9],[23.9,-10.9],[25.8,-11.8],[27.2,-11.6],[29.7,-13.3],[29.6,-12.2],[28.4,-11.8],[28.4,-9.2],[28.7,-8.5],[30.3,-8.2],[30.7,-8.3]]]]},{"n":"Malawi","p":[[[[32.8,-9.2],[34.3,-10.2],[34.6,-13.6],[35.7,-14.6],[35.8,-15.9],[35.0,-16.8],[34.4,-16.2],[34.5,-14.6],[32.7,-13.7],[33.3,-12.4],[33.2,-9.7],[32.8,-9.2]]]]},{"n":"Mozambique","p":[[[[34.6,-11.5],[37.5,-11.6],[40.3,-10.3],[40.8,-14.7],[39.5,-16.7],[37.4,-17.6],[34.8,-19.8],[35.6,-22.1],[35.5,-24.1],[32.6,-25.7],[32.8,-26.7],[32.1,-26.7],[31.2,-22.3],[32.7,-20.3],[32.8,-16.7],[30.3,-15.9],[30.2,-14.8],[33.2,-14.0],[34.5,-14.6],[34.4,-16.2],[35.0,-16.8],[35.8,-15.9],[35.7,-14.6],[34.6,-13.6],[34.3,-12.3],[34.6,-11.5]]]]},{"n":"eSwatini","p":[[[[32.1,-26.7],[31.3,-27.3],[30.7,-26.7],[31.0,-25.7],[32.0,-26.3],[32.1,-26.7]]]]},{"n":"Angola","p":[[[[13.0,-4.8],[12.2,-5.8],[11.9,-5.0],[12.6,-4.4],[13.0,-4.8]]],[[[12.3,-6.1],[16.3,-5.9],[17.5,-8.1],[19.0,-8.0],[20.1,-6.9],[21.7,-7.3],[22.2,-11.1],[24.0,-11.2],[24.0,-12.9],[21.9,-12.9],[21.9,-16.1],[23.2,-17.5],[21.4,-17.9],[12.8,-16.9],[11.7,-17.3],[12.2,-14.4],[13.7,-11.3],[12.2,-6.3],[12.3,-6.1]]]]},{"n":"Burundi","p":[[[[30.5,-2.4],[30.8,-3.4],[29.3,-4.5],[29.0,-2.8],[29.9,-2.3],[30.5,-2.4]]]]},{"n":"Israel","p":[[[[35.7,32.7],[35.0,31.9],[35.4,31.1],[34.9,29.5],[34.3,31.2],[35.1,33.1],[35.8,32.9],[35.7,32.7]]]]},{"n":"Lebanon","p":[[[[35.8,33.3],[35.1,33.1],[35.5,33.9],[36.4,34.6],[36.1,33.8],[35.8,33.3]]]]},{"n":"Madagascar","p":[[[[49.5,-12.5],[50.5,-15.2],[50.2,-16.0],[49.7,-15.7],[49.8,-16.9],[47.1,-24.9],[45.4,-25.6],[44.0,-25.0],[43.3,-22.1],[44.4,-20.1],[44.4,-16.2],[46.3,-15.8],[47.7,-14.6],[49.2,-12.0],[49.5,-12.5]]]]},{"n":"Palestine","p":[[[[35.4,31.5],[34.9,31.4],[35.0,31.9],[35.2,32.5],[35.5,31.8],[35.4,31.5]]]]},{"n":"Gambia","p":[[[[-16.7,13.6],[-13.8,13.5],[-16.8,13.2],[-16.7,13.6]]]]},{"n":"Tunisia","p":[[[[9.5,30.3],[9.1,32.1],[7.6,33.3],[8.4,36.9],[11.1,36.9],[10.6,36.4],[10.8,34.8],[10.1,34.3],[11.5,33.1],[11.4,32.4],[10.0,31.4],[10.0,30.5],[9.5,30.3]]]]},{"n":"Algeria","p":[[[[-8.7,27.4],[-8.7,28.8],[-5.2,30.0],[-3.7,30.9],[-3.6,31.6],[-1.3,32.3],[-2.2,35.2],[1.5,36.6],[8.4,36.9],[8.4,35.5],[7.5,34.1],[7.6,33.3],[9.1,32.1],[9.9,29.0],[9.3,26.1],[10.3,24.4],[10.8,24.6],[12.0,23.5],[5.7,19.6],[3.2,19.1],[3.1,19.7],[-4.9,25.0],[-8.7,27.4]]]]},{"n":"Jordan","p":[[[[35.5,32.4],[36.8,32.3],[38.8,33.4],[39.2,32.2],[37.0,31.5],[38.0,30.5],[36.1,29.2],[34.9,29.5],[35.5,31.8],[35.5,32.4]]]]},{"n":"United Arab Emirates","p":[[[[51.6,24.2],[54.0,24.1],[56.1,26.1],[56.4,24.9],[55.9,24.9],[55.0,22.5],[52.0,23.0],[51.6,24.0],[51.6,24.2]]]]},{"n":"Qatar","p":[[[[50.8,24.8],[51.3,26.1],[51.6,25.2],[51.1,24.6],[50.8,24.8]]]]},{"n":"Kuwait","p":[[[[48.0,30.0],[48.4,28.6],[47.7,28.5],[46.6,29.1],[47.3,30.1],[48.0,30.0]]]]},{"n":"Iraq","p":[[[[39.2,32.2],[38.8,33.4],[41.0,34.4],[41.3,36.4],[42.8,37.4],[44.8,37.2],[46.1,35.7],[45.4,34.0],[47.3,32.5],[48.6,29.9],[47.3,30.1],[46.6,29.1],[44.7,29.2],[40.4,31.9],[39.2,32.2]]]]},{"n":"Oman","p":[[[[55.2,22.7],[55.9,24.9],[56.4,24.9],[59.8,22.3],[57.8,20.2],[57.7,18.9],[55.3,17.2],[53.1,16.7],[52.0,19.0],[55.0,20.0],[55.7,22.0],[55.2,22.7]]]]},{"n":"Vanuatu","p":[[[[167.2,-15.9],[167.8,-16.5],[167.2,-16.2],[167.2,-15.9]]],[[[166.8,-15.7],[166.6,-14.6],[167.0,-15.6],[166.8,-15.7]]]]},{"n":"Cambodia","p":[[[[102.6,12.2],[102.3,13.4],[103.0,14.2],[106.0,13.9],[106.5,14.6],[107.4,14.2],[107.5,12.3],[105.8,11.6],[106.2,11.0],[104.3,10.5],[103.1,11.2],[102.6,12.2]]]]},{"n":"Thailand","p":[[[[105.2,14.3],[103.0,14.2],[102.3,13.4],[102.6,12.2],[100.8,12.6],[101.0,13.4],[100.1,13.4],[99.2,9.2],[99.9,9.2],[100.5,7.4],[102.1,6.2],[101.8,5.8],[99.7,6.8],[98.5,8.4],[98.3,7.8],[99.6,11.9],[98.2,15.1],[98.9,16.2],[97.4,18.4],[98.3,19.7],[100.1,20.4],[100.6,19.5],[101.3,19.5],[101.1,17.5],[104.0,18.2],[105.6,15.6],[105.5,14.7],[105.2,14.3]]]]},{"n":"Laos","p":[[[[107.4,14.2],[105.2,14.3],[105.6,15.6],[104.0,18.2],[101.1,17.5],[101.3,19.5],[100.6,19.5],[100.1,20.4],[101.2,21.4],[101.8,21.2],[101.7,22.3],[102.2,22.5],[103.2,20.8],[104.4,20.8],[104.8,19.9],[103.9,19.3],[105.1,18.7],[107.6,15.2],[107.4,14.2]]]]},{"n":"Myanmar","p":[[[[100.1,20.4],[98.3,19.7],[97.4,18.4],[98.9,16.2],[98.2,15.1],[99.6,11.9],[98.6,9.9],[98.5,13.1],[97.2,16.9],[95.4,15.7],[94.2,16.0],[94.3,18.2],[93.7,19.7],[92.4,20.7],[93.3,24.1],[94.1,23.9],[95.1,26.6],[97.1,27.1],[97.3,28.3],[97.9,28.3],[98.7,27.5],[98.7,25.9],[97.7,25.1],[97.6,23.9],[98.7,24.1],[99.5,22.9],[99.2,22.1],[101.2,21.8],[100.3,20.8],[100.1,20.4]]]]},{"n":"Vietnam","p":[[[[104.3,10.5],[106.2,11.0],[105.8,11.6],[107.5,12.3],[107.6,15.2],[105.1,18.7],[103.9,19.3],[104.8,19.9],[104.4,20.8],[103.2,20.8],[102.2,22.5],[105.3,23.4],[106.7,22.8],[107.0,21.8],[108.1,21.6],[105.7,19.1],[108.9,15.3],[109.2,11.7],[105.2,8.6],[105.1,9.9],[104.3,10.5]]]]},{"n":"North Korea","p":[[[[130.6,42.4],[129.7,40.9],[127.5,39.8],[128.2,38.4],[126.2,37.7],[124.7,38.1],[125.4,39.4],[124.3,39.9],[126.9,41.8],[128.2,41.5],[128.1,42.0],[130.0,43.0],[130.6,42.4]]]]},{"n":"South Korea","p":[[[[126.2,37.7],[128.3,38.6],[129.5,36.8],[129.1,35.1],[126.5,34.4],[126.1,36.7],[126.9,36.9],[126.2,37.7]]]]},{"n":"Mongolia","p":[[[[87.8,49.3],[92.2,50.8],[97.3,49.7],[98.9,52.0],[102.1,51.3],[102.3,50.5],[103.7,50.1],[106.9,50.3],[108.5,49.3],[110.7,49.1],[114.4,50.2],[116.7,49.9],[115.7,47.7],[118.1,48.1],[119.8,47.0],[117.4,46.7],[113.5,44.8],[111.9,45.1],[111.3,44.5],[111.8,43.7],[110.4,42.9],[105.0,41.6],[100.8,42.7],[96.3,42.7],[95.3,44.2],[90.9,45.3],[91.0,46.9],[90.3,47.7],[88.0,48.6],[87.8,49.3]]]]},{"n":"India","p":[[[[97.3,28.3],[97.1,27.1],[95.1,26.6],[94.1,23.9],[93.3,24.1],[92.7,22.0],[92.1,23.6],[91.7,23.0],[91.2,23.5],[92.4,25.0],[89.9,25.3],[89.8,26.0],[88.6,26.4],[88.2,25.8],[88.9,25.2],[88.1,24.5],[88.7,24.2],[88.9,21.7],[87.0,21.5],[87.0,20.7],[82.2,16.6],[80.3,15.9],[79.9,10.4],[77.5,8.0],[76.6,8.9],[73.5,16.0],[72.6,21.4],[70.5,20.9],[68.2,23.7],[68.8,24.4],[71.0,24.4],[69.5,26.9],[70.6,28.0],[71.8,27.9],[75.3,32.3],[73.7,34.3],[76.9,34.7],[77.8,35.5],[79.2,33.0],[79.2,32.5],[78.5,32.6],[78.7,31.5],[81.1,30.2],[80.1,28.8],[85.3,26.7],[88.1,26.4],[88.1,27.9],[88.7,28.1],[88.8,27.1],[89.7,26.7],[92.0,26.8],[91.7,27.8],[94.6,29.3],[95.4,29.0],[96.1,29.5],[96.6,28.8],[96.2,28.4],[97.3,28.3]]]]},{"n":"Bangladesh","p":[[[[92.7,22.0],[92.4,20.7],[91.4,22.8],[90.5,22.8],[90.3,21.8],[89.0,22.1],[88.7,24.2],[88.1,24.5],[88.9,25.2],[88.2,25.8],[88.6,26.4],[89.8,26.0],[89.9,25.3],[92.4,25.0],[91.2,23.5],[91.7,23.0],[92.1,23.6],[92.7,22.0]]]]},{"n":"Bhutan","p":[[[[91.7,27.8],[92.0,26.8],[88.8,27.1],[90.0,28.3],[91.3,28.0],[91.7,27.8]]]]},{"n":"Nepal","p":[[[[88.1,27.9],[88.1,26.4],[83.3,27.4],[80.1,28.8],[81.5,30.4],[87.0,28.0],[88.1,27.9]]]]},{"n":"Pakistan","p":[[[[77.8,35.5],[76.9,34.7],[73.7,34.3],[75.3,32.3],[71.8,27.9],[70.6,28.0],[69.5,26.9],[71.0,24.4],[68.8,24.4],[68.2,23.7],[67.4,23.9],[66.4,25.4],[61.5,25.1],[61.9,26.2],[63.3,26.8],[62.7,28.3],[60.9,29.8],[64.1,29.3],[66.3,29.9],[66.9,31.3],[69.3,31.9],[70.3,33.4],[69.9,34.0],[71.2,34.3],[71.8,36.5],[75.2,37.1],[76.2,35.9],[77.8,35.5]]]]},{"n":"Afghanistan","p":[[[[66.5,37.4],[69.2,37.2],[70.8,38.5],[71.8,36.7],[73.3,37.5],[75.2,37.1],[71.8,36.5],[71.2,34.3],[69.9,34.0],[70.3,33.4],[69.3,31.9],[66.9,31.3],[66.3,29.9],[64.1,29.3],[60.9,29.8],[61.8,30.7],[61.7,31.4],[60.9,31.5],[60.5,33.0],[61.0,33.5],[60.5,33.7],[61.2,35.7],[63.0,35.4],[64.5,36.3],[64.7,37.1],[66.2,37.4],[66.5,37.4]]]]},{"n":"Tajikistan","p":[[[[67.8,37.1],[68.4,38.2],[67.4,39.1],[67.7,39.6],[68.5,39.5],[69.3,40.7],[70.7,41.0],[71.0,40.2],[69.6,40.1],[69.5,39.5],[73.7,39.4],[73.9,38.5],[74.9,38.4],[75.0,37.4],[73.3,37.5],[71.8,36.7],[70.8,38.5],[70.3,37.7],[68.1,37.0],[67.8,37.1]]]]},{"n":"Kyrgyzstan","p":[[[[71.0,42.3],[71.8,42.8],[73.5,42.5],[74.2,43.3],[80.3,42.3],[76.9,41.1],[76.5,40.4],[74.8,40.4],[73.7,39.4],[69.5,39.5],[69.6,40.1],[71.8,40.1],[73.1,40.9],[70.4,41.5],[71.3,42.2],[71.0,42.3]]]]},{"n":"Turkmenistan","p":[[[[52.5,41.8],[54.1,42.3],[55.5,41.3],[57.1,41.3],[56.9,41.8],[58.6,42.8],[60.0,42.2],[60.1,41.4],[61.9,41.1],[64.2,38.9],[66.5,38.0],[66.5,37.4],[65.7,37.7],[64.5,36.3],[62.2,35.3],[61.2,35.7],[61.1,36.5],[57.3,38.0],[55.5,38.0],[53.9,37.2],[53.9,39.0],[53.1,39.3],[53.4,40.0],[52.7,40.0],[52.9,40.9],[54.7,41.0],[53.7,42.1],[52.9,41.9],[52.8,41.1],[52.5,41.8]]]]},{"n":"Iran","p":[[[[48.6,29.9],[47.3,32.5],[45.4,34.0],[46.1,35.7],[44.2,38.0],[44.1,39.4],[44.8,39.7],[46.1,38.7],[48.1,39.6],[48.0,38.8],[49.2,37.6],[52.3,36.7],[55.5,38.0],[57.3,38.0],[61.1,36.5],[60.5,33.7],[61.0,33.5],[60.5,33.0],[61.8,30.7],[60.9,29.8],[62.7,28.3],[63.3,26.8],[61.9,26.2],[61.5,25.1],[57.4,25.7],[57.0,27.0],[53.5,26.8],[51.5,27.9],[50.1,30.1],[48.9,30.3],[48.6,29.9]]]]},{"n":"Syria","p":[[[[35.7,32.7],[36.6,34.2],[35.9,35.4],[36.7,36.8],[42.3,37.2],[41.3,36.4],[41.0,34.4],[36.8,32.3],[35.7,32.7]]]]},{"n":"Armenia","p":[[[[46.5,38.8],[43.7,40.3],[43.6,41.1],[45.0,41.2],[45.6,39.9],[46.5,39.5],[46.5,38.8]]]]},{"n":"Sweden","p":[[[[11.0,58.9],[12.3,60.1],[12.6,61.3],[11.9,63.1],[12.6,64.1],[13.6,64.0],[13.6,64.8],[16.8,68.0],[17.7,68.0],[18.0,68.6],[19.9,68.4],[20.0,69.1],[20.6,69.1],[23.5,67.9],[23.9,66.0],[22.2,65.7],[21.2,65.0],[21.4,64.4],[17.8,62.7],[17.1,61.3],[18.8,60.1],[16.8,58.7],[15.9,56.1],[12.9,55.4],[11.8,57.4],[11.0,58.9]]]]},{"n":"Belarus","p":[[[[28.2,56.2],[30.9,55.6],[30.8,54.8],[32.7,53.4],[31.3,53.1],[31.8,52.1],[30.9,52.0],[30.6,51.3],[23.5,51.6],[23.5,53.9],[25.5,54.3],[27.1,55.8],[28.2,56.2]]]]},{"n":"Ukraine","p":[[[[31.8,52.1],[33.8,52.3],[35.4,50.6],[40.1,49.6],[39.7,47.9],[35.0,46.3],[35.0,45.7],[31.7,46.7],[28.7,45.3],[28.2,45.5],[28.9,46.4],[30.0,46.4],[28.7,48.1],[27.5,48.5],[24.9,47.7],[22.1,48.4],[22.8,49.0],[22.5,49.5],[23.9,50.4],[23.5,51.6],[30.6,51.3],[30.9,52.0],[31.8,52.1]]]]},{"n":"Poland","p":[[[[23.5,53.9],[23.8,52.7],[23.2,52.5],[24.0,50.7],[22.5,49.5],[22.8,49.0],[18.9,49.4],[15.0,51.1],[14.1,53.0],[14.1,53.8],[14.8,54.1],[17.6,54.9],[23.2,54.2],[23.5,53.9]]]]},{"n":"Austria","p":[[[[17.0,48.1],[16.0,46.7],[14.6,46.4],[9.5,47.1],[9.9,47.6],[12.9,47.5],[13.6,48.9],[16.9,48.5],[17.0,48.1]]]]},{"n":"Hungary","p":[[[[22.1,48.4],[22.7,47.9],[21.0,46.3],[18.5,45.8],[16.2,46.9],[17.0,48.1],[21.9,48.3],[22.1,48.4]]]]},{"n":"Moldova","p":[[[[26.6,48.2],[28.7,48.1],[29.9,46.7],[28.2,45.5],[28.1,46.8],[26.9,48.1],[26.6,48.2]]]]},{"n":"Romania","p":[[[[28.2,45.5],[29.6,45.3],[28.8,44.9],[28.6,43.7],[27.2,44.2],[24.1,43.7],[22.9,43.8],[22.7,44.6],[20.2,46.1],[23.1,48.1],[24.9,47.7],[26.6,48.2],[28.1,46.8],[28.1,45.9],[28.2,45.5]]]]},{"n":"Lithuania","p":[[[[26.5,55.6],[24.5,53.9],[22.7,54.3],[22.8,54.9],[21.3,55.2],[21.1,56.0],[25.5,56.1],[26.5,55.6]]]]},{"n":"Latvia","p":[[[[27.3,57.5],[28.2,56.2],[26.5,55.6],[24.9,56.4],[21.1,56.0],[21.1,56.8],[22.5,57.8],[23.3,57.0],[25.2,58.0],[26.5,57.5],[27.3,57.5]]]]},{"n":"Estonia","p":[[[[28.0,59.5],[27.3,57.5],[24.3,57.8],[24.4,58.4],[23.4,58.6],[23.3,59.2],[24.6,59.5],[26.9,59.4],[28.0,59.5]]]]},{"n":"Germany","p":[[[[14.1,53.8],[15.0,51.1],[12.2,50.3],[13.6,48.9],[12.9,47.5],[7.5,47.6],[8.1,49.0],[6.7,49.2],[6.0,50.1],[6.0,51.9],[6.8,52.2],[6.9,53.5],[8.8,54.0],[8.5,55.0],[9.9,55.0],[10.9,54.0],[12.5,54.5],[13.6,54.1],[14.1,53.8]]]]},{"n":"Bulgaria","p":[[[[22.7,44.2],[28.6,43.7],[27.7,42.6],[28.0,42.0],[26.1,41.8],[26.1,41.3],[23.0,41.3],[22.4,42.3],[23.0,43.2],[22.4,44.0],[22.7,44.2]]]]},{"n":"Greece","p":[[[[26.3,35.3],[24.7,34.9],[23.5,35.3],[23.7,35.7],[25.7,35.2],[26.3,35.3]]],[[[23.0,41.3],[26.6,41.6],[26.1,40.8],[23.7,40.7],[24.4,40.1],[22.6,40.3],[24.0,38.2],[22.8,37.3],[23.2,36.4],[21.7,36.8],[20.2,39.3],[21.0,40.8],[22.8,41.3],[23.0,41.3]]]]},{"n":"Turkey","p":[[[[44.8,37.2],[36.7,36.8],[36.1,35.8],[36.2,36.7],[34.7,36.8],[34.0,36.2],[30.6,36.7],[29.7,36.1],[27.6,36.7],[26.3,38.2],[26.8,39.0],[26.2,39.5],[27.3,40.4],[28.8,40.5],[29.2,41.2],[35.2,42.0],[38.3,40.9],[42.6,41.6],[44.8,39.7],[44.1,39.4],[44.2,38.0],[44.8,37.2]]],[[[26.1,41.8],[28.0,42.0],[29.0,41.3],[26.4,40.2],[26.0,40.6],[26.6,41.6],[26.1,41.8]]]]},{"n":"Albania","p":[[[[21.0,40.8],[20.0,39.7],[19.4,40.3],[19.3,42.2],[20.1,42.6],[20.6,41.1],[21.0,40.8]]]]},{"n":"Croatia","p":[[[[16.6,46.5],[19.4,45.2],[15.8,44.8],[18.5,42.5],[16.0,43.5],[14.9,45.1],[13.7,45.1],[15.8,46.2],[16.6,46.5]]]]},{"n":"Switzerland","p":[[[[9.6,47.5],[10.4,46.5],[7.3,45.8],[6.0,46.7],[6.7,47.5],[8.5,47.8],[9.6,47.5]]]]},{"n":"Luxembourg","p":[[[[6.0,50.1],[5.9,49.4],[5.8,50.1],[6.0,50.1]]]]},{"n":"Belgium","p":[[[[6.2,50.8],[5.7,49.5],[4.3,49.9],[2.5,51.1],[5.0,51.5],[5.6,51.0],[6.2,50.8]]]]},{"n":"Netherlands","p":[[[[6.9,53.5],[6.8,52.2],[6.0,51.9],[6.2,50.8],[5.0,51.5],[3.3,51.3],[4.7,53.1],[6.1,53.5],[6.9,53.5]]]]},{"n":"Portugal","p":[[[[-9.0,41.9],[-8.3,42.3],[-6.4,41.4],[-7.5,39.6],[-7.0,38.1],[-7.9,36.8],[-8.9,36.9],[-8.8,38.3],[-9.5,38.7],[-9.0,41.5],[-9.0,41.9]]]]},{"n":"Spain","p":[[[[-7.5,37.1],[-7.0,38.1],[-7.5,39.6],[-6.4,41.4],[-8.3,42.3],[-9.0,41.9],[-9.4,43.0],[-8.0,43.7],[-5.4,43.6],[3.0,42.5],[2.1,41.2],[0.8,41.0],[-0.3,39.3],[0.1,38.7],[-2.1,36.7],[-4.4,36.7],[-5.4,35.9],[-6.5,36.9],[-7.5,37.1]]]]},{"n":"Ireland","p":[[[[-6.2,53.9],[-6.0,53.2],[-6.8,52.3],[-10.0,51.8],[-9.2,52.9],[-9.7,53.9],[-7.6,55.1],[-7.6,54.1],[-7.0,54.1],[-6.2,53.9]]]]},{"n":"New Caledonia","p":[[[[165.8,-21.1],[167.1,-22.2],[166.7,-22.4],[164.8,-21.1],[164.0,-20.1],[165.5,-20.8],[165.8,-21.1]]]]},{"n":"Solomon Islands","p":[[[[162.1,-10.5],[162.4,-10.8],[161.7,-10.8],[161.3,-10.2],[161.9,-10.4],[162.1,-10.5]]],[[[160.9,-9.9],[159.6,-9.6],[159.7,-9.2],[160.7,-9.6],[160.9,-9.9]]]]},{"n":"New Zealand","p":[[[[176.9,-40.1],[176.0,-41.3],[175.2,-41.7],[174.7,-41.3],[174.9,-39.9],[173.8,-39.5],[174.6,-38.8],[174.7,-37.4],[172.6,-34.5],[174.3,-35.3],[176.0,-37.6],[178.5,-37.7],[178.0,-39.2],[177.2,-39.1],[177.0,-39.9],[176.9,-40.1]]],[[[169.7,-43.6],[172.8,-40.5],[173.2,-41.3],[174.0,-40.9],[174.2,-41.8],[172.7,-43.4],[173.1,-43.9],[171.5,-44.2],[170.6,-45.9],[169.3,-46.6],[166.5,-45.9],[168.9,-43.9],[169.7,-43.6]]]]},{"n":"Australia","p":[[[[147.7,-40.8],[148.3,-40.9],[148.4,-42.1],[147.9,-43.2],[146.9,-43.6],[146.0,-43.5],[144.7,-41.2],[144.7,-40.7],[146.9,-41.0],[147.7,-40.8]]],[[[126.1,-32.2],[124.2,-33.0],[123.7,-33.9],[119.9,-34.0],[118.0,-35.1],[115.0,-34.2],[115.7,-33.3],[115.7,-31.6],[113.3,-26.1],[113.8,-26.5],[113.4,-25.6],[114.2,-26.3],[113.4,-24.4],[114.1,-21.8],[114.2,-22.5],[116.7,-20.7],[120.9,-19.7],[123.0,-16.4],[123.4,-17.3],[123.9,-17.1],[123.8,-16.1],[124.3,-16.3],[125.7,-14.2],[127.1,-13.8],[128.4,-14.9],[129.6,-15.0],[129.4,-14.4],[130.6,-12.5],[132.6,-12.1],[131.8,-11.3],[132.4,-11.1],[135.3,-12.2],[136.5,-11.9],[137.0,-12.4],[136.0,-13.3],[135.5,-15.0],[140.2,-17.7],[141.3,-16.4],[141.7,-12.4],[142.5,-10.7],[143.9,-14.5],[144.6,-14.2],[145.4,-15.0],[146.4,-19.0],[148.8,-20.4],[149.7,-22.3],[150.7,-22.4],[150.9,-23.5],[152.9,-25.3],[153.6,-28.1],[153.1,-30.9],[150.3,-35.7],[150.0,-37.4],[146.3,-39.0],[144.9,-38.4],[145.0,-37.9],[143.6,-38.8],[140.6,-38.0],[139.6,-36.1],[138.1,-35.6],[138.2,-34.4],[136.8,-35.3],[137.8,-32.9],[136.0,-34.9],[135.2,-34.5],[134.3,-32.6],[131.3,-31.5],[127.1,-32.3],[126.1,-32.2]]]]},{"n":"Sri Lanka","p":[[[[81.8,7.5],[81.2,6.2],[80.3,6.0],[79.9,6.8],[80.1,9.8],[81.3,8.6],[81.8,7.5]]]]},{"n":"China","p":[[[[109.5,18.2],[108.7,18.5],[109.1,19.8],[110.8,20.1],[110.3,18.7],[109.5,18.2]]],[[[80.3,42.3],[80.2,42.9],[80.9,43.2],[80.0,44.9],[82.5,45.5],[83.2,47.3],[85.2,47.0],[85.8,48.5],[87.8,49.3],[88.0,48.6],[91.0,46.9],[90.9,45.3],[95.3,44.2],[96.3,42.7],[100.8,42.7],[105.0,41.6],[109.2,42.5],[111.8,43.7],[111.3,44.5],[111.9,45.1],[113.5,44.8],[117.4,46.7],[119.7,46.7],[118.1,48.1],[115.5,48.1],[116.7,49.9],[117.9,49.5],[119.3,50.1],[120.7,52.0],[120.2,52.8],[122.2,53.4],[125.1,53.2],[127.7,49.8],[130.6,48.7],[131.0,47.8],[135.0,48.5],[133.1,45.1],[131.0,45.0],[131.3,44.1],[130.6,42.4],[130.0,43.0],[128.1,42.0],[128.2,41.5],[126.9,41.8],[124.3,39.9],[121.1,38.9],[122.2,40.4],[121.6,40.9],[117.5,38.7],[118.9,37.4],[120.8,37.9],[122.4,37.5],[122.5,36.9],[121.1,36.7],[119.2,34.9],[120.2,34.4],[121.9,31.7],[121.9,30.9],[121.3,30.7],[122.1,29.8],[121.7,28.2],[121.1,28.1],[118.7,24.5],[115.9,22.8],[110.8,21.4],[110.4,20.3],[109.9,20.3],[109.9,21.4],[107.0,21.8],[106.7,22.8],[105.3,23.4],[101.7,22.3],[101.8,21.2],[101.3,21.2],[101.2,21.8],[99.2,22.1],[99.5,22.9],[98.7,24.1],[97.6,23.9],[97.7,25.1],[98.7,25.9],[98.7,27.5],[97.9,28.3],[96.2,28.4],[96.6,28.8],[96.1,29.5],[95.4,29.0],[94.6,29.3],[92.5,27.9],[90.0,28.3],[88.8,27.3],[88.7,28.1],[85.8,28.2],[81.1,30.2],[78.7,31.5],[78.5,32.6],[79.2,32.5],[78.9,34.3],[77.8,35.5],[76.2,35.9],[73.7,39.4],[74.8,40.4],[76.5,40.4],[76.9,41.1],[80.1,42.1],[80.3,42.3]]]]},{"n":"Taiwan","p":[[[[121.8,24.4],[120.7,22.0],[120.1,23.6],[121.5,25.3],[122.0,25.0],[121.8,24.4]]]]},{"n":"Italy","p":[[[[10.4,46.9],[12.2,47.1],[13.8,46.5],[13.9,45.6],[12.3,45.4],[12.6,44.1],[18.5,40.2],[18.3,39.8],[16.9,40.4],[16.4,39.8],[17.1,38.9],[15.7,37.9],[16.1,39.0],[15.4,40.0],[10.5,42.9],[10.2,43.9],[8.9,44.4],[7.4,43.7],[6.8,46.0],[10.4,46.5],[10.4,46.9]]],[[[14.8,38.1],[15.5,38.2],[15.1,36.6],[12.4,37.6],[12.6,38.1],[13.7,38.0],[14.8,38.1]]],[[[8.7,40.9],[9.2,41.2],[9.8,40.5],[9.7,39.2],[8.8,38.9],[8.2,41.0],[8.7,40.9]]]]},{"n":"Denmark","p":[[[[9.9,55.0],[8.5,55.0],[8.1,56.5],[10.6,57.7],[10.2,56.9],[10.9,56.5],[9.6,55.5],[9.9,55.0]]],[[[12.4,56.1],[12.7,55.6],[12.1,54.8],[10.9,55.8],[12.4,56.1]]]]},{"n":"United Kingdom","p":[[[[-6.2,53.9],[-7.6,54.1],[-7.6,55.1],[-5.7,54.6],[-6.2,53.9]]],[[[-3.1,53.4],[-2.9,54.0],[-4.8,54.8],[-5.0,55.8],[-5.6,55.3],[-6.1,56.8],[-5.0,58.6],[-3.0,58.6],[-4.1,57.6],[-2.0,57.7],[-3.1,56.0],[-0.4,54.5],[0.5,52.9],[1.7,52.7],[1.4,51.3],[-5.8,50.2],[-3.4,51.4],[-5.3,52.0],[-4.2,52.3],[-4.8,52.8],[-4.6,53.5],[-3.1,53.4]]]]},{"n":"Iceland","p":[[[[-14.5,66.5],[-14.7,65.8],[-13.6,65.1],[-18.7,63.5],[-22.8,64.0],[-21.8,64.4],[-24.0,64.9],[-22.2,65.4],[-24.3,65.6],[-23.7,66.3],[-22.1,66.4],[-20.6,65.7],[-16.2,66.5],[-14.5,66.5]]]]},{"n":"Azerbaijan","p":[[[[46.4,41.9],[47.4,41.2],[48.6,41.8],[50.4,40.3],[49.6,40.2],[48.9,38.3],[48.0,38.8],[48.1,39.6],[46.5,38.8],[45.0,41.2],[46.5,41.1],[46.1,41.7],[46.4,41.9]]],[[[46.1,38.7],[45.0,39.3],[44.8,39.7],[45.7,39.3],[46.1,38.7]]]]},{"n":"Georgia","p":[[[[40.0,43.4],[46.4,41.9],[46.5,41.1],[43.6,41.1],[41.6,41.5],[41.5,42.6],[40.3,43.1],[40.0,43.4]]]]},{"n":"Philippines","p":[[[[120.8,12.7],[120.3,13.5],[121.2,13.4],[121.3,12.2],[120.8,12.7]]],[[[122.6,10.0],[122.9,10.9],[123.5,10.9],[123.3,10.3],[124.1,11.2],[124.0,10.3],[123.0,9.0],[122.4,9.7],[122.6,10.0]]],[[[126.4,8.4],[126.2,6.3],[125.8,7.3],[125.4,5.6],[124.2,6.2],[124.2,7.4],[123.6,7.8],[121.9,7.2],[123.5,8.7],[123.8,8.2],[125.5,9.0],[125.4,9.8],[126.3,8.8],[126.4,8.4]]],[[[118.5,9.3],[117.2,8.4],[119.5,11.4],[119.7,10.6],[119.0,10.0],[118.5,9.3]]],[[[122.3,18.2],[121.7,14.3],[124.0,13.8],[124.1,12.5],[122.9,13.6],[122.7,13.2],[120.6,13.9],[121.0,14.5],[119.9,15.4],[120.7,18.5],[122.2,18.5],[122.3,18.2]]],[[[122.0,11.4],[121.9,11.9],[123.1,11.6],[122.6,10.7],[122.0,10.4],[122.0,10.9],[122.0,11.4]]],[[[125.5,12.2],[125.8,11.0],[125.0,11.3],[125.3,10.4],[124.8,10.1],[124.3,11.5],[124.9,11.8],[124.3,12.6],[125.2,12.5],[125.5,12.2]]]]},{"n":"Malaysia","p":[[[[100.1,6.5],[101.2,5.7],[102.4,6.1],[103.4,4.9],[104.2,1.6],[103.5,1.2],[101.4,2.8],[100.3,6.0],[100.1,6.5]]],[[[117.9,4.1],[115.9,4.3],[114.6,1.4],[110.5,0.8],[109.8,1.3],[109.7,2.0],[111.2,1.9],[111.4,2.7],[113.0,3.1],[114.2,4.5],[114.7,4.0],[115.3,4.3],[116.7,6.9],[119.2,5.4],[118.4,5.0],[118.6,4.5],[117.9,4.1]]]]},{"n":"Brunei","p":[[[[115.5,5.4],[115.3,4.3],[114.7,4.0],[114.2,4.5],[114.6,4.9],[115.5,5.4]]]]},{"n":"Slovenia","p":[[[[13.8,46.5],[16.6,46.5],[15.3,45.5],[13.7,45.5],[13.7,46.0],[13.8,46.5]]]]},{"n":"Finland","p":[[[[28.6,69.1],[28.4,68.4],[30.0,67.7],[29.1,66.9],[30.2,65.8],[29.5,64.9],[30.4,64.2],[30.0,63.6],[31.5,62.9],[28.1,60.5],[22.9,59.8],[21.3,60.7],[21.1,62.6],[25.4,65.1],[23.6,66.4],[23.5,67.9],[20.6,69.1],[24.7,68.6],[26.2,69.8],[27.7,70.2],[29.0,69.8],[28.6,69.1]]]]},{"n":"Slovakia","p":[[[[22.6,49.1],[21.9,48.3],[20.5,48.6],[17.5,47.9],[17.1,48.8],[18.6,49.5],[21.6,49.5],[22.6,49.1]]]]},{"n":"Czechia","p":[[[[15.0,51.1],[18.9,49.5],[17.0,48.6],[14.3,48.6],[12.5,49.5],[12.2,50.3],[14.6,51.0],[15.0,51.1]]]]},{"n":"Eritrea","p":[[[[36.4,14.4],[36.9,17.0],[38.4,18.0],[39.3,15.9],[43.1,12.7],[42.4,12.5],[40.0,14.5],[37.9,15.0],[37.6,14.2],[36.4,14.4]]]]},{"n":"Japan","p":[[[[141.9,39.2],[141.0,38.2],[140.3,35.1],[137.2,34.6],[135.8,33.5],[135.1,33.8],[135.1,34.6],[131.0,33.9],[132.0,33.1],[130.7,31.0],[129.4,33.3],[132.6,35.4],[135.7,35.5],[136.7,37.3],[137.4,36.8],[138.9,37.8],[140.1,39.4],[140.3,41.2],[141.4,41.4],[141.9,40.0],[141.9,39.2]]],[[[144.6,44.0],[145.3,44.4],[145.5,43.3],[144.1,43.0],[143.2,42.0],[141.6,42.7],[141.1,41.6],[140.0,41.6],[139.8,42.6],[140.3,43.3],[141.4,43.4],[142.0,45.6],[143.9,44.2],[144.6,44.0]]],[[[132.4,33.5],[133.9,34.4],[134.8,33.8],[133.0,32.7],[132.4,33.0],[132.4,33.5]]]]},{"n":"Paraguay","p":[[[[-58.2,-20.2],[-57.9,-22.1],[-55.8,-22.4],[-55.4,-24.0],[-54.3,-24.0],[-54.8,-26.6],[-55.7,-27.4],[-58.6,-27.1],[-57.8,-25.2],[-60.8,-23.9],[-62.7,-22.2],[-61.8,-19.6],[-60.0,-19.3],[-58.2,-19.9],[-58.2,-20.2]]]]},{"n":"Yemen","p":[[[[52.0,19.0],[53.1,16.7],[52.2,15.6],[45.0,12.7],[43.5,12.6],[43.2,13.2],[42.6,15.2],[43.4,17.6],[47.0,16.9],[49.1,18.6],[52.0,19.0]]]]},{"n":"Saudi Arabia","p":[[[[35.0,29.4],[36.1,29.2],[37.5,30.0],[38.0,30.5],[37.0,31.5],[39.2,32.2],[41.9,31.2],[44.7,29.2],[48.4,28.6],[50.2,26.7],[50.2,25.6],[51.4,24.6],[52.0,23.0],[55.2,22.7],[55.7,22.0],[55.0,20.0],[49.1,18.6],[47.0,16.9],[43.4,17.6],[42.8,16.3],[39.1,21.3],[38.5,23.7],[34.6,28.1],[34.8,29.0],[35.0,29.4]]]]},{"n":"Northern Cyprus","p":[[[[32.7,35.1],[34.6,35.7],[32.9,35.1],[32.7,35.1]]]]},{"n":"Cyprus","p":[[[[32.7,35.1],[34.0,35.1],[33.0,34.6],[32.3,35.1],[32.7,35.1]]]]},{"n":"Morocco","p":[[[[-2.2,35.2],[-1.3,32.3],[-3.6,31.6],[-3.7,30.9],[-5.2,30.0],[-8.7,28.8],[-8.8,27.1],[-11.4,26.9],[-12.5,24.8],[-13.9,23.7],[-14.8,21.5],[-17.0,21.4],[-14.4,26.3],[-9.6,29.9],[-9.8,31.2],[-8.7,33.2],[-6.9,34.1],[-5.9,35.8],[-2.6,35.2],[-2.2,35.2]]]]},{"n":"Egypt","p":[[[[36.9,22],[25,22],[24.7,30.0],[25.2,31.6],[28.9,30.9],[31.0,31.6],[32.0,30.9],[34.3,31.2],[34.9,29.5],[34.2,27.8],[32.3,29.8],[35.7,23.9],[35.5,23.1],[36.7,22.2],[36.9,22]]]]},{"n":"Libya","p":[[[[25,22],[25,20.0],[23.8,19.6],[15.9,23.4],[14.1,22.5],[10.8,24.6],[10.3,24.4],[9.3,26.1],[9.9,29.0],[9.5,30.3],[11.5,33.1],[15.2,32.3],[15.7,31.4],[19.1,30.3],[20.9,32.7],[24.9,31.9],[25,25.7],[25,22]]]]},{"n":"Ethiopia","p":[[[[47.8,8.0],[45.0,5.0],[43.7,5.0],[41.9,3.9],[40.8,4.3],[39.6,3.4],[36.2,4.4],[34.7,6.6],[33.0,7.8],[34.0,8.7],[34.3,10.6],[35.9,12.6],[36.4,14.4],[37.6,14.2],[37.9,15.0],[40.9,14.1],[42.4,12.5],[41.7,11.4],[42.8,10.9],[43.3,9.5],[46.9,8.0],[47.8,8.0]]]]},{"n":"Djibouti","p":[[[[42.4,12.5],[43.3,12.4],[42.8,10.9],[41.8,11.1],[42,12.1],[42.4,12.5]]]]},{"n":"Somaliland","p":[[[[48.9,11.4],[48.9,9.5],[47.8,8.0],[43.7,9.2],[42.6,10.6],[43.1,11.5],[44.1,10.4],[48.4,11.4],[48.9,11.4]]]]},{"n":"Uganda","p":[[[[33.9,-0.9],[29.6,-1.3],[30.1,1.1],[31.2,2.2],[31.2,3.8],[34.0,4.2],[34.5,3.6],[35.0,1.9],[33.9,0.1],[33.9,-0.9]]]]},{"n":"Rwanda","p":[[[[30.4,-1.1],[30.8,-2.3],[29.0,-2.8],[29.8,-1.4],[30.4,-1.1]]]]},{"n":"Bosnia and Herzegovina","p":[[[[18.6,42.6],[15.8,44.8],[19.4,44.9],[19.5,43.6],[18.7,43.2],[18.6,42.6]]]]},{"n":"North Macedonia","p":[[[[22.4,42.3],[23.0,41.3],[21.0,40.8],[20.6,41.9],[21.9,42.3],[22.4,42.3]]]]},{"n":"Republic of Serbia","p":[[[[18.8,45.9],[20.2,46.1],[22.7,44.6],[22.4,44.0],[23.0,43.2],[21.6,42.2],[21.8,42.7],[20.8,43.3],[20.3,42.8],[19.2,43.5],[19.6,44.0],[19.1,45.5],[18.8,45.9]]]]},{"n":"Montenegro","p":[[[[20.1,42.6],[19.4,41.9],[18.5,42.5],[18.7,43.2],[19.2,43.5],[20.3,42.8],[20.1,42.6]]]]},{"n":"Kosovo","p":[[[[20.6,41.9],[20.1,42.6],[20.6,43.2],[21.8,42.7],[20.7,41.8],[20.6,41.9]]]]},{"n":"Trinidad and Tobago","p":[[[[-61.7,10.8],[-60.9,10.9],[-60.9,10.1],[-61.8,10],[-61.7,10.4],[-61.7,10.8]]]]},{"n":"South Sudan","p":[[[[30.8,3.5],[29.7,4.6],[28.0,4.4],[23.9,8.6],[25.1,10.3],[28.0,9.4],[29.0,9.4],[30.0,10.3],[31.4,9.8],[32.4,11.1],[32.1,12.0],[33.2,12.2],[34.0,8.7],[33.0,7.8],[35.3,5.5],[33.4,3.8],[31.2,3.8],[30.8,3.5]]]]}]};
+/* =====================================================================
+   DATA
+   ===================================================================== */
+function shapeFor(t){
+  if(t==='Person') return 'circle';
+  if(t==='Country') return 'hex';
+  if(t==='Technology / Program') return 'diamond';
+  if(['Stakeholder Group','Industry Group','U.S. Government Community'].includes(t)) return 'pill';
+  return 'sq';
+}
+const CLUSTERS={
+  prc:{label:'PRC / China-linked',color:'#d6455f'},
+  tech:{label:'Technology / Programs',color:'#d4a52b'},
+  def:{label:'U.S. Defense (MDA / Faytheon)',color:'#d4742b'},
+  ic:{label:'Intelligence Community',color:'#1aa6c4'},
+  state:{label:'Department of State',color:'#2f9e6b'},
+  stake:{label:'External / Stakeholders',color:'#8366cc'},
+};
+const N = [
+ ['china','China','Country','prc',false,"People's Republic of China",39.9,116.4,
+   'Country context for QuantumVista, Project Forward, and possible PRC-linked dual-use concerns. Open question: is QuantumVista independent, state-supported, or state-directed?'],
+ ['quantumvista','QuantumVista Technologies','Company','prc',true,'Shenzhen, Guangdong, China',22.54,114.06,
+   'Developer of Project Forward, the AI/quantum technology at the center of the scenario.'],
+ ['zhaoli','Zhao Li','Person','prc',true,'QuantumVista — Shenzhen',22.55,114.10,
+   'CEO of QuantumVista Technologies. Public face of Project Forward; available for media after the announcement.'],
+ ['projectforward','Project Forward','Technology / Program','tech',true,'QuantumVista — Shenzhen',22.60,114.00,
+   "QuantumVista's announced AI/quantum computing technology, publicly framed as commercial, later assessed by MDA as suspiciously similar to IAQEDS."],
+ ['blanchard','Ty Blanchard','Person','stake',false,'American First Think Tank, D.C.',38.90,-77.04,
+   'Lead China analyst arguing Project Forward shows China overtaking the U.S. while domestic firms are slowed by regulation.'],
+ ['ustech','U.S. Technology Companies','Industry Group','stake',false,'United States (Silicon Valley)',37.39,-122.08,
+   'Domestic technology stakeholders potentially affected by Project Forward\u2019s commercial claims and dual-use concerns.'],
+ ['iaqeds','IAQEDS','Technology / Program','tech',true,'MDA / Faytheon Program',38.90,-77.30,
+   'Intelligent & Adaptive Quantum-Engaged Defense System \u2014 a sensitive MDA/Faytheon pilot integrating AI/quantum for hypersonic missile guidance. The technology at risk.'],
+ ['faytheon','Faytheon Corporation','Defense Contractor','def',true,'Reston, Virginia',38.958,-77.357,
+   'U.S. defense company working with MDA on IAQEDS. Its project lead flagged the resemblance to Project Forward and disclosed three insider-threat leads.'],
+ ['mda','Missile Defense Agency','U.S. Government Agency','def',true,'Fort Belvoir, Virginia',38.708,-77.146,
+   'DoD component working with Faytheon on IAQEDS. MDA engineers assessed the strong resemblance to Project Forward and began reviewing a prior spearphishing campaign.'],
+ ['mdacse','MDA Chief Systems Engineer','Person','def',true,'Missile Defense Agency',38.708,-77.146,
+   'One of two MDA personnel targeted in a spearphishing campaign about six months before the Project Forward concern emerged.'],
+ ['bhatti','Marcia Bhatti','Person','def',true,'Faytheon — Reston HQ',38.958,-77.357,
+   'Faytheon IAQEDS project lead who briefed the task force on insider-threat concerns and the internal review.'],
+ ['sutton','Nicholas Sutton','Person','def',true,'Faytheon — Reston HQ',38.958,-77.357,
+   'Faytheon engineer with a strong reputation; reportedly made three declared trips to China for academic conferences. Reviewed as a possible insider-threat lead.'],
+ ['peters','Samantha Peters','Person','def',true,'Faytheon — Reston HQ',38.958,-77.357,
+   'Faytheon engineer not assigned to IAQEDS who reportedly asked excessive questions outside her project role.'],
+ ['moreno','Jim Moreno','Person','def',true,'Faytheon — Reston HQ',38.958,-77.357,
+   'Faytheon PhD employee monitored after a change in work hours and increased photocopying activity.'],
+ ['ic','Intelligence Community','U.S. Government Community','ic',false,'United States',38.926,-77.205,
+   'Multiple IC elements initiated efforts to determine whether QuantumVista had unauthorized access to IAQEDS technology.'],
+ ['fbi','FBI','U.S. Government Agency','ic',true,'Washington, D.C.',38.895,-77.025,
+   'FBI Counterintelligence Division opened a preliminary investigation and requested profiles of the three Faytheon employees under review.'],
+ ['nsa','NSA','U.S. Government Agency','ic',true,'Fort Meade, Maryland',39.108,-76.771,
+   'Participating IC element relevant to cyber, signals, and compromise-pathway analysis, including the spearphishing incident.'],
+ ['cia','CIA','U.S. Government Agency','ic',true,'Langley, Virginia',38.951,-77.146,
+   'Produced prior classified reporting on Chinese firms developing multi-use disruptive technologies; participates in the task force.'],
+ ['dia','DIA','U.S. Government Agency','ic',false,'JBAB, Washington, D.C.',38.843,-77.015,
+   'Defense Intelligence Agency assembled a specialized analytic team to evaluate MDA\u2019s concerns and Project Forward\u2019s credibility.'],
+ ['dcsa','DCSA','U.S. Government Agency','ic',true,'Quantico, Virginia',38.523,-77.293,
+   'Defense Counterintelligence & Security Agency \u2014 relevant through industrial security and insider-threat concerns involving Faytheon.'],
+ ['dos','Department of State','U.S. Government Agency','state',false,'Washington, D.C.',38.894,-77.048,
+   'Parent department for State/PM and State/INR. Engaged because the IAQEDS issue may affect foreign relations, arms control, and interagency coordination.'],
+ ['statepm','State / PM','U.S. Government Office','state',true,'Department of State',38.894,-77.048,
+   "The analyst's role home \u2014 Bureau of Political-Military Affairs lens for military technology, defense relationships, and policy implications."],
+ ['stateinr','State / INR','U.S. Government Agency','state',false,'Department of State',38.894,-77.048,
+   'Bureau of Intelligence & Research. State/PM flagged the IAQEDS allegations to INR and requested notification of related intelligence.'],
+ ['eap','Bureau of East Asian & Pacific Affairs','U.S. Government Office','state',false,'Department of State',38.894,-77.048,
+   'State Department bureau notified for situational awareness after the IAQEDS-related allegations emerged.'],
+ ['decision','Decision Makers','Stakeholder Group','stake',false,'U.S. Government / Industry',38.89,-77.03,
+   'Customers of intelligence who rely on clear judgments to reduce risk and make informed choices.'],
+ ['professor','Professor Thomas','Instructor','stake',false,'',null,null,
+   'Instructor and evaluator. Provides assignment guidance, analytic-standards expectations, and SITREP / crash-reflection feedback.'],
+];
+let NODES = N.map(a=>({id:a[0],name:a[1],type:a[2],cluster:a[3],key:a[4],loc:a[5],lat:a[6],lon:a[7],role:a[8],shape:shapeFor(a[2])}));
+let NMAP = Object.fromEntries(NODES.map(n=>[n.id,n]));
+const E = [
+ ['zhaoli','quantumvista','structural','CEO'],
+ ['quantumvista','projectforward','structural','develops'],
+ ['quantumvista','china','structural','PRC-based'],
+ ['mda','iaqeds','structural','co-develops'],
+ ['faytheon','iaqeds','structural','co-develops'],
+ ['mda','faytheon','structural','joint program'],
+ ['bhatti','faytheon','structural','project lead'],
+ ['sutton','faytheon','structural','engineer'],
+ ['peters','faytheon','structural','engineer'],
+ ['moreno','faytheon','structural','engineer'],
+ ['mdacse','mda','structural','personnel'],
+ ['dos','statepm','structural','bureau'],
+ ['dos','stateinr','structural','bureau'],
+ ['dos','eap','structural','bureau'],
+ ['ic','fbi','structural','member'],
+ ['ic','nsa','structural','member'],
+ ['ic','cia','structural','member'],
+ ['ic','dia','structural','member'],
+ ['ic','dcsa','structural','member'],
+ ['statepm','stateinr','structural','coordinates'],
+ ['statepm','eap','structural','notified'],
+ ['projectforward','iaqeds','assessed','technical resemblance'],
+ ['mda','projectforward','assessed','assessed resemblance'],
+ ['quantumvista','iaqeds','lead','possible unauthorized access'],
+ ['china','quantumvista','lead','possible state direction'],
+ ['sutton','china','lead','reported foreign travel'],
+ ['sutton','iaqeds','lead','possible disclosure'],
+ ['peters','iaqeds','lead','possible disclosure'],
+ ['moreno','iaqeds','lead','possible disclosure'],
+ ['fbi','iaqeds','lead','CI investigation'],
+ ['fbi','sutton','lead','investigative tasking'],
+ ['fbi','peters','lead','investigative tasking'],
+ ['fbi','moreno','lead','investigative tasking'],
+ ['bhatti','sutton','lead','flagged'],
+ ['bhatti','peters','lead','flagged'],
+ ['bhatti','moreno','lead','flagged'],
+ ['dcsa','faytheon','lead','industrial security'],
+ ['nsa','mdacse','lead','spearphishing pathway'],
+ ['cia','quantumvista','lead','foreign-intel assessment'],
+ ['cia','china','lead','PRC tech reporting'],
+ ['dia','projectforward','lead','credibility assessment'],
+ ['statepm','fbi','report','consumes reporting'],
+ ['statepm','ic','report','consumes reporting'],
+ ['decision','statepm','report','consumes products'],
+ ['decision','ic','report','consumes products'],
+ ['blanchard','projectforward','report','public commentary'],
+ ['ustech','projectforward','report','market impact'],
+ ['professor','statepm','report','evaluation lens'],
+];
+let EDGES = E.map(e=>({s:e[0],t:e[1],kind:e[2],label:e[3]}));
+// Notion Actor-Card source documents (one per entity)
+const NB='https://www.notion.so/';
+const NURL={
+ china:NB+'36b9afaa7451812f9654d3116cfed47b', quantumvista:NB+'36b9afaa745181ae9a6acabaec56a268',
+ zhaoli:NB+'36b9afaa7451819aa3dbf3e26948f9a5', projectforward:NB+'36b9afaa745181e79608f5644d7fb753',
+ blanchard:NB+'36b9afaa7451816ab783de660b9f3395', ustech:NB+'36b9afaa745181b88ec8f4a82680b8dd',
+ iaqeds:NB+'36b9afaa745181629109e2bc0f358c8c', faytheon:NB+'36b9afaa74518182ae05cd4d2df63475',
+ mda:NB+'36b9afaa74518105895bf4b47827db5a', mdacse:NB+'36b9afaa745181c594adf6e5e1aaf5dd',
+ bhatti:NB+'36b9afaa745181e0b623c4afb275b1f9', sutton:NB+'36b9afaa7451814b9676c41ae1b4310d',
+ peters:NB+'36b9afaa745181e58eaed182c26aea7b', moreno:NB+'36b9afaa745181edbae1fdad5611e812',
+ ic:NB+'36b9afaa745181d39222fa72f2e9911d', fbi:NB+'36b9afaa745181efbdf0de91a341c1c9',
+ nsa:NB+'36b9afaa745181b3a12be84e1a7bce03', cia:NB+'36b9afaa745181a180e2c9fefb6b600e',
+ dia:NB+'36b9afaa7451812eb79beaec094b032c', dcsa:NB+'36b9afaa7451812ca458cf3f504e6e1c',
+ dos:NB+'36b9afaa745181f8bd48f79d95fe790c', statepm:NB+'36b9afaa74518112976bf5a98e1ab715',
+ stateinr:NB+'36b9afaa7451819ab375ce7a660159ec', eap:NB+'36b9afaa7451811ab7acf50160322247',
+ decision:NB+'36b9afaa7451811689bff90a4bda788a', professor:NB+'36b9afaa745181cd90bdebaee7c3fa14',
+};
+// Sources & Evidence records (from Notion "Sources and Evidence" DB). a = entities the source ties together.
+let SRC=[
+ {disp:'QuantumVista Press Release',badge:'INJECT',bc:'#1aa6c4',u:NB+'36b9afaa745181dc97f8dbb6f5004489',
+  k:'QuantumVista publicly announces Project Forward as an AI/quantum technology for manufacturing and other commercial sectors.',
+  a:['quantumvista','zhaoli','projectforward']},
+ {disp:'QuantumVista News Report',badge:'INJECT',bc:'#1aa6c4',u:NB+'36b9afaa7451811ba994f240960b1f71',
+  k:'News coverage frames Project Forward as a major development and captures early U.S. reactions \u2014 concern from Ty Blanchard, optimism from others.',
+  a:['quantumvista','projectforward','zhaoli','blanchard','ustech']},
+ {disp:'MDA Memorandum',badge:'INJECT',bc:'#1aa6c4',u:NB+'36b9afaa745181d399e2c7a906f75d83',
+  k:'MDA assesses Project Forward is statistically similar to IAQEDS and that IAQEDS technology may have been leaked or stolen.',
+  a:['mda','faytheon','iaqeds','projectforward','quantumvista','dia','dos','fbi','cia','nsa','dcsa']},
+ {disp:'Faytheon\u2013MDA VTC Transcript',badge:'INJECT',bc:'#1aa6c4',u:NB+'36b9afaa74518110957ae1fd31092c5c',
+  k:'MDA and Faytheon discuss the suspected IAQEDS/Project Forward resemblance, insider-threat leads, and the prior spearphishing incident.',
+  a:['mda','faytheon','bhatti','iaqeds','projectforward','moreno','peters','sutton','cia','fbi','dia','nsa','dcsa','dos']},
+ {disp:'Spearphishing & Malware',badge:'READING',bc:'#2f9e6b',u:NB+'36b9afaa7451816a9481e9b92eb6de9a',
+  k:'Explains targeted malware and spearphishing behavior \u2014 stealth, persistence, and malware-classification concerns \u2014 context for the MDA spearphishing pathway.',
+  a:['mda','mdacse','nsa','fbi']},
+ {disp:"China's New Innovation Advantage",badge:'READING',bc:'#2f9e6b',u:NB+'36b9afaa74518146ab68f8243b02fb94',
+  k:"Argues China's innovation advantage comes from a large, hyper-adaptive population that adopts new technologies at exceptional speed and scale.",
+  a:['quantumvista','projectforward','zhaoli','china']},
+];
+function sourcesFor(id){return SRC.filter(s=>s.a.includes(id));}
+function sourcesForEdge(a,b){return SRC.filter(s=>s.a.includes(a)&&s.a.includes(b));}
+
+/* =====================================================================
+   SHARED helpers
+   ===================================================================== */
+const SVGNS='http://www.w3.org/2000/svg';
+function el(tag,attrs,parent){const e=document.createElementNS(SVGNS,tag);
+  if(attrs)for(const k in attrs)e.setAttribute(k,attrs[k]); if(parent)parent.appendChild(e); return e;}
+function color(n){return CLUSTERS[n.cluster].color;}
+const KINDLBL={structural:'KNOWN',assessed:'ASSESSED',lead:'LEAD',report:'REPORT'};
+
+// shape drawing (centered at 0,0)
+function drawShape(g,n,r){
+  const s=n.shape;
+  if(s==='circle') el('circle',{class:'shape',r:r},g);
+  else if(s==='sq') el('rect',{class:'shape',x:-r,y:-r,width:2*r,height:2*r,rx:3},g);
+  else if(s==='diamond'){const p=[[0,-r*1.25],[r*1.15,0],[0,r*1.25],[-r*1.15,0]].map(a=>a.join(',')).join(' ');
+    el('polygon',{class:'shape',points:p},g);}
+  else if(s==='hex'){let pts=[];for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);pts.push((r*1.12*Math.cos(a)).toFixed(1)+','+(r*1.12*Math.sin(a)).toFixed(1));}
+    el('polygon',{class:'shape',points:pts.join(' ')},g);}
+  else if(s==='pill') el('rect',{class:'shape',x:-r*1.4,y:-r*0.78,width:r*2.8,height:r*1.56,rx:r*0.78},g);
+}
+// wrapping label
+function nodeLabel(g,n,r,size){
+  const t=el('text',{class:'nlabel',x:0,y:r+15,'text-anchor':'middle'},g);
+  if(size)t.setAttribute('font-size',size);
+  const words=n.name.split(' ');const lines=[];let cur='';
+  words.forEach(w=>{if((cur+' '+w).trim().length>16){lines.push(cur.trim());cur=w;}else cur=(cur+' '+w).trim();});
+  if(cur)lines.push(cur);
+  lines.forEach((ln,i)=>{const ts=el('tspan',{x:0,dy:i===0?0:13.5},t);ts.textContent=ln;});
+  return t;
+}
+// generic interaction: distinguishes click from drag by movement threshold
+function attachInteract(g,hooks){
+  let active=false,moved=false,sx=0,sy=0;
+  g.addEventListener('pointerdown',ev=>{ev.stopPropagation();active=true;moved=false;sx=ev.clientX;sy=ev.clientY;
+    try{g.setPointerCapture(ev.pointerId);}catch(e){} hooks.down&&hooks.down(ev);});
+  g.addEventListener('pointermove',ev=>{if(!active)return;
+    if(!moved && Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>4)moved=true;
+    if(moved)hooks.move&&hooks.move(ev);});
+  g.addEventListener('pointerup',ev=>{if(!active)return;active=false;
+    try{g.releasePointerCapture(ev.pointerId);}catch(e){}
+    if(moved)hooks.up&&hooks.up(ev); else hooks.click&&hooks.click(ev);});
+}
+function clientToVB(svg,cx,cy){const ctm=svg.getScreenCTM().inverse();
+  const pt=svg.createSVGPoint();pt.x=cx;pt.y=cy;const p=pt.matrixTransform(ctm);return {x:p.x,y:p.y};}
+function neighborsOf(id){const out=[];EDGES.forEach(e=>{
+  if(e.s===id)out.push({id:e.t,kind:e.kind,label:e.label,dir:'→'});
+  if(e.t===id)out.push({id:e.s,kind:e.kind,label:e.label,dir:'←'});}); return out;}
+
+/* ---------------- shared detail panel ---------------- */
+const detail=document.getElementById('detail'),detailBody=document.getElementById('detail-body');
+let activeHighlight=null; // set by current view
+document.getElementById('detail-x').onclick=()=>{detail.classList.remove('open');if(activeHighlight)activeHighlight(null);};
+function srcChip(s){return '<a class="srcchip" href="'+s.u+'" target="_blank" rel="noopener" title="'+s.k.replace(/"/g,'&quot;')+'">'+
+  '<span class="b" style="background:'+s.bc+'"></span>'+s.badge+' · '+s.disp+'</a>';}
+function openDetail(id){
+  const n=NMAP[id];const nb=neighborsOf(id);const mine=sourcesFor(id);
+  detailBody.innerHTML=
+    '<div class="d-type" style="color:'+color(n)+'">'+n.type+'</div>'+
+    '<h2 class="d-name">'+n.name+'</h2>'+
+    (n.key?'<span class="d-key">★ KEY ACTOR</span>':'')+
+    (NURL[n.id]?'<a class="d-source" href="'+NURL[n.id]+'" target="_blank" rel="noopener">⧉ Open Actor Card in Notion</a>':'')+
+    '<div class="d-sec"><div class="lbl">Role in Scenario</div><div class="val">'+n.role+'</div></div>'+
+    '<div class="d-sec"><div class="lbl">Location</div><div class="val dim">'+(n.loc||'\u2014 not recorded')+'</div></div>'+
+    '<div class="d-sec"><div class="lbl">Affiliation</div><div class="val dim">'+CLUSTERS[n.cluster].label+'</div></div>'+
+    '<div class="d-sec"><div class="lbl">Sources & Evidence ('+mine.length+')</div>'+
+      (mine.length?mine.map(s=>'<a class="d-srcitem" href="'+s.u+'" target="_blank" rel="noopener">'+
+        '<div class="top"><span class="srcbadge" style="background:'+s.bc+'">'+s.badge+'</span><span class="stitle">'+s.disp+'</span></div>'+
+        '<div class="stake">'+s.k+'</div></a>').join('')
+       :'<div class="val dim" style="font-size:12.5px">No source record links to this entity directly.</div>')+
+    '</div>'+
+    '<div class="d-sec"><div class="lbl">Connections ('+nb.length+')</div>'+
+      '<div class="lnhint">Click a row to open that entity · ⧉ chips link to the reporting that substantiates the tie</div>'+
+      nb.map(x=>{const es=sourcesForEdge(id,x.id);
+        return '<div class="ln-item" data-go="'+x.id+'">'+
+          '<div class="ln-row"><span class="k '+x.kind+'">'+KINDLBL[x.kind]+'</span>'+
+          '<span class="ln-main">'+x.dir+' '+NMAP[x.id].name+' <span class="ln-note">· '+x.label+'</span></span></div>'+
+          (es.length?'<div class="ln-srcs">'+es.map(srcChip).join('')+'</div>':'')+
+          '</div>';}).join('')+
+    '</div>';
+  detail.classList.add('open');
+  detailBody.querySelectorAll('.srcchip, .d-srcitem').forEach(a=>a.addEventListener('click',e=>e.stopPropagation()));
+  detailBody.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>openDetail(b.dataset.go));
+  if(activeHighlight)activeHighlight(id);
+}
+
+/* ---------------- theme toggle ---------------- */
+const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const themeIco=document.getElementById('theme-ico'),themeTxt=document.getElementById('theme-txt');
+function setTheme(t){document.documentElement.setAttribute('data-theme',t);
+  themeIco.innerHTML=t==='light'?MOON:SUN; themeTxt.textContent=t==='light'?'DARK':'LIGHT';
+  if(geoBuilt)geoApply();}
+document.getElementById('themebtn').onclick=()=>{
+  const cur=document.documentElement.getAttribute('data-theme');setTheme(cur==='light'?'dark':'light');};
+</script>
+<script>
+/* =====================================================================
+   NETWORK VIEW
+   ===================================================================== */
+const svgN=document.getElementById('svg-net');
+const VBW=1600,VBH=980;
+// organized anchor positions per cluster
+const ANCH={prc:[330,210],tech:[640,360],def:[470,720],ic:[1150,250],state:[1180,720],stake:[1380,330]};
+const LAYOUT={
+ china:[150,150],quantumvista:[330,250],zhaoli:[420,135],projectforward:[610,360],
+ blanchard:[1330,150],ustech:[1330,470],
+ iaqeds:[820,470],
+ faytheon:[360,700],mda:[600,610],mdacse:[660,760],bhatti:[300,610],sutton:[300,790],peters:[440,860],moreno:[560,800],
+ ic:[1150,150],fbi:[1010,270],nsa:[1150,300],cia:[1300,260],dia:[1190,430],dcsa:[1010,450],
+ dos:[1180,640],statepm:[1060,740],stateinr:[1200,840],eap:[1330,790],
+ decision:[1470,560],professor:[1480,140],
+};
+const P={};NODES.forEach(n=>{const l=LAYOUT[n.id]||[800,490];P[n.id]={x:l[0],y:l[1],vx:0,vy:0,fx:null,fy:null,hx:l[0],hy:l[1]};});
+let gN={},netView={x:0,y:0,k:1},hiddenC=new Set(),hiddenK=new Set(),showElabels=false,netSel=null,netMode='organize',simRAF=null;
+
+function buildNet(){
+  svgN.setAttribute('viewBox','0 0 '+VBW+' '+VBH);
+  svgN.setAttribute('preserveAspectRatio','xMidYMid meet');
+  svgN.innerHTML='';
+  gN.root=el('g',null,svgN);
+  gN.hullG=el('g',null,gN.root); gN.edgeG=el('g',null,gN.root);
+  gN.elabG=el('g',null,gN.root); gN.nodeG=el('g',null,gN.root);
+  drawHulls();
+  EDGES.forEach(e=>{e._p=el('path',{class:'edge '+e.kind},gN.edgeG);
+    e._tx=el('text',{class:'elabel'},gN.elabG);e._tx.textContent=e.label;});
+  NODES.forEach(n=>{
+    const g=el('g',{class:'node'+(n.key?' key':''),'data-id':n.id},gN.nodeG);
+    n._gn=g;g.style.color=color(n);
+    el('circle',{r:24,fill:'transparent','pointer-events':'all'},g);
+    if(n.key)el('circle',{class:'ring',r:22},g);
+    drawShape(g,n,13);
+    if(n.key)el('polygon',{class:'kflag',points:'14,-20 24,-20 24,-10'},g);
+    nodeLabel(g,n,13);
+    attachInteract(g,{
+      down:()=>{P[n.id].fx=P[n.id].x;P[n.id].fy=P[n.id].y;},
+      move:ev=>{const p=clientToVB(svgN,ev.clientX,ev.clientY);
+        const vx=(p.x-netView.x)/netView.k,vy=(p.y-netView.y)/netView.k;
+        P[n.id].x=vx;P[n.id].y=vy;P[n.id].fx=vx;P[n.id].fy=vy;netPosition();},
+      up:()=>{if(netMode==='organize'){P[n.id].fx=null;P[n.id].fy=null;}},
+      click:()=>openDetail(n.id),
+    });
+  });
+  netApply();netPosition();
+}
+function largestCluster(pts,link){
+  // group points into connected components where an edge exists if within `link`; return the biggest
+  const n=pts.length,seen=new Array(n).fill(false),L2=link*link;let best=[];
+  for(let i=0;i<n;i++){if(seen[i])continue;const stack=[i],comp=[];seen[i]=true;
+    while(stack.length){const a=stack.pop();comp.push(pts[a]);
+      for(let b=0;b<n;b++){if(seen[b])continue;const dx=pts[a][0]-pts[b][0],dy=pts[a][1]-pts[b][1];
+        if(dx*dx+dy*dy<=L2){seen[b]=true;stack.push(b);}}}
+    if(comp.length>best.length)best=comp;}
+  return best;
+}
+function drawHulls(){
+  if(!gN.hullG)return;
+  gN.hullG.innerHTML='';
+  const LINK=340, MAXR=300; // LINK: nodes within this distance count as "still grouped"; MAXR: radius cap
+  Object.keys(CLUSTERS).forEach(ck=>{
+    if(hiddenC.has(ck))return;
+    const mem=NODES.filter(n=>n.cluster===ck);
+    if(mem.length<2)return;
+    const pts=mem.map(n=>[P[n.id].x,P[n.id].y]);
+    // largest proximity-connected component (the cohesive core)
+    let inc=largestCluster(pts,LINK);
+    // disband when the core is too small (lone node, or a scattered group)
+    const need=mem.length<=2?2:3;
+    if(inc.length<need)return;
+    let cx=inc.reduce((s,p)=>s+p[0],0)/inc.length, cy=inc.reduce((s,p)=>s+p[1],0)/inc.length;
+    const c=CLUSTERS[ck].color;let drew=false;
+    if(inc.length>=3){const h=convexHull(inc);
+      if(h.length>=3){el('path',{class:'hull',d:roundedHull(h,30),fill:c,'fill-opacity':0.06,stroke:c,
+        'stroke-opacity':0.3,'stroke-width':1.4,'stroke-dasharray':'4 5','pointer-events':'none'},gN.hullG);drew=true;}}
+    if(!drew){let r=50;inc.forEach(p=>{r=Math.max(r,Math.hypot(p[0]-cx,p[1]-cy)+46);});r=Math.min(r,MAXR);
+      el('ellipse',{class:'hull',cx:cx,cy:cy,rx:r,ry:r,fill:c,'fill-opacity':0.06,stroke:c,
+        'stroke-opacity':0.3,'stroke-width':1.4,'stroke-dasharray':'4 5','pointer-events':'none'},gN.hullG);}
+    const miny=Math.min(...inc.map(p=>p[1]));
+    const tl=el('text',{x:cx,y:miny-46,'text-anchor':'middle',class:'lanelab','pointer-events':'none'},gN.hullG);
+    tl.setAttribute('fill',c);tl.setAttribute('fill-opacity','0.85');tl.textContent=CLUSTERS[ck].label.toUpperCase();
+  });
+}
+function convexHull(pts){if(pts.length<3)return pts.slice();
+  const p=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+  const lo=[];for(const pt of p){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],pt)<=0)lo.pop();lo.push(pt);}
+  const up=[];for(let i=p.length-1;i>=0;i--){const pt=p[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],pt)<=0)up.pop();up.push(pt);}
+  lo.pop();up.pop();return lo.concat(up);}
+function roundedHull(h,pad){
+  if(h.length<3){return '';}
+  let cx=0,cy=0;h.forEach(p=>{cx+=p[0];cy+=p[1];});cx/=h.length;cy/=h.length;
+  const ex=h.map(p=>{const dx=p[0]-cx,dy=p[1]-cy,d=Math.hypot(dx,dy)||1;return [p[0]+dx/d*pad,p[1]+dy/d*pad];});
+  let d='M '+ex[0][0]+' '+ex[0][1];
+  for(let i=1;i<ex.length;i++){const a=ex[i-1],b=ex[i];d+=' Q '+a[0]+' '+a[1]+' '+((a[0]+b[0])/2)+' '+((a[1]+b[1])/2);}
+  const a=ex[ex.length-1],b=ex[0];d+=' Q '+a[0]+' '+a[1]+' '+((a[0]+b[0])/2)+' '+((a[1]+b[1])/2)+' Z';return d;}
+function curve(a,b){const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y;
+  const nx=-dy,ny=dx,len=Math.hypot(nx,ny)||1,off=Math.min(40,len*0.12);
+  return 'M '+a.x+' '+a.y+' Q '+(mx+nx/len*off)+' '+(my+ny/len*off)+' '+b.x+' '+b.y;}
+function netPosition(){
+  NODES.forEach(n=>n._gn.setAttribute('transform','translate('+P[n.id].x+','+P[n.id].y+')'));
+  EDGES.forEach(e=>{const a=P[e.s],b=P[e.t];e._p.setAttribute('d',curve(a,b));
+    e._tx.setAttribute('x',(a.x+b.x)/2);e._tx.setAttribute('y',(a.y+b.y)/2-4);});
+  drawHulls();
+}
+function netTransform(){gN.root.setAttribute('transform','translate('+netView.x+','+netView.y+') scale('+netView.k+')');}
+function netFit(){
+  const xs=NODES.map(n=>P[n.id].hx),ys=NODES.map(n=>P[n.id].hy);
+  const minx=Math.min(...xs)-90,maxx=Math.max(...xs)+90,miny=Math.min(...ys)-90,maxy=Math.max(...ys)+70;
+  const w=maxx-minx,h=maxy-miny,k=Math.min(VBW/w,VBH/h);
+  netView.k=k;netView.x=(VBW-w*k)/2-minx*k;netView.y=(VBH-h*k)/2-miny*k;netTransform();}
+// drag-pan + wheel
+attachPanZoom(svgN,netView,netTransform,()=>{});
+function attachPanZoom(svg,view,onChange,onPan){
+  let panning=false,lx=0,ly=0;
+  svg.addEventListener('pointerdown',ev=>{if(ev.target.closest('.node'))return;panning=true;
+    const p=clientToVB(svg,ev.clientX,ev.clientY);lx=p.x;ly=p.y;});
+  svg.addEventListener('pointermove',ev=>{if(!panning)return;const p=clientToVB(svg,ev.clientX,ev.clientY);
+    view.x+=p.x-lx;view.y+=p.y-ly;lx=p.x;ly=p.y;onChange();onPan&&onPan();});
+  window.addEventListener('pointerup',()=>panning=false);
+  svg.addEventListener('click',ev=>{if(!ev.target.closest('.node')){detail.classList.remove('open');if(activeHighlight)activeHighlight(null);}});
+  svg.addEventListener('wheel',ev=>{ev.preventDefault();const p=clientToVB(svg,ev.clientX,ev.clientY);
+    const f=ev.deltaY<0?1.12:1/1.12;const nk=Math.max(0.25,Math.min(40,view.k*f));
+    view.x=p.x-(p.x-view.x)*(nk/view.k);view.y=p.y-(p.y-view.y)*(nk/view.k);view.k=nk;onChange();onPan&&onPan();},{passive:false});
+}
+function netHighlight(id){netSel=id;
+  if(id===null){NODES.forEach(n=>n._gn.classList.remove('dim','sel'));
+    EDGES.forEach(e=>{e._p.classList.remove('hl','dim');e._tx.classList.toggle('show',showElabels);});return;}
+  const nb=new Set([id]);EDGES.forEach(e=>{if(e.s===id)nb.add(e.t);if(e.t===id)nb.add(e.s);});
+  NODES.forEach(n=>{n._gn.classList.toggle('dim',!nb.has(n.id));n._gn.classList.toggle('sel',n.id===id);});
+  EDGES.forEach(e=>{const on=e.s===id||e.t===id;e._p.classList.toggle('hl',on);e._p.classList.toggle('dim',!on);
+    e._tx.classList.toggle('show',on||showElabels);});}
+function netApply(){
+  NODES.forEach(n=>{n._gn.style.display=hiddenC.has(n.cluster)?'none':'';});
+  EDGES.forEach(e=>{const hid=hiddenK.has(e.kind)||hiddenC.has(NMAP[e.s].cluster)||hiddenC.has(NMAP[e.t].cluster);
+    e._p.style.display=hid?'none':'';e._tx.style.display=hid?'none':'';});
+}
+// legend
+function buildLegend(){
+  const lc=document.getElementById('leg-clusters');
+  Object.keys(CLUSTERS).forEach(ck=>{const c=CLUSTERS[ck];
+    const r=document.createElement('div');r.className='lrow';r.dataset.cluster=ck;
+    r.innerHTML='<span class="sw" style="color:'+c.color+'"></span><span>'+c.label+'</span>';
+    r.onclick=()=>{if(hiddenC.has(ck))hiddenC.delete(ck);else hiddenC.add(ck);
+      r.classList.toggle('off',hiddenC.has(ck));netApply();drawHulls();netPosition();};
+    lc.appendChild(r);});
+  const le=document.getElementById('leg-edges');
+  [['structural','line','Known / structural'],['assessed','dash','Assessed — not confirmed'],
+   ['lead','dash','Open lead / hypothesis'],['report','dot','Reporting flow']].forEach(([k,cls,lab])=>{
+    const col=k==='structural'?'var(--line-strong)':k==='assessed'?'#d98e2b':k==='lead'?'#d6455f':'#1aa6c4';
+    const r=document.createElement('div');r.className='lrow';r.dataset.edge=k;
+    r.innerHTML='<span class="sw '+cls+'" style="color:'+col+'"></span><span>'+lab+'</span>';
+    r.onclick=()=>{if(hiddenK.has(k))hiddenK.delete(k);else hiddenK.add(k);
+      r.classList.toggle('off',hiddenK.has(k));netApply();};
+    le.appendChild(r);});
+}
+// simulation (explore)
+function startSim(){stopSim();
+  function step(){
+    NODES.forEach(n=>{const p=P[n.id];if(p.fx!=null){p.x=p.fx;p.y=p.fy;return;}
+      const a=ANCH[n.cluster]||[800,490];p.vx+=(a[0]-p.x)*0.0016;p.vy+=(a[1]-p.y)*0.0016;});
+    for(let i=0;i<NODES.length;i++)for(let j=i+1;j<NODES.length;j++){
+      const A=P[NODES[i].id],B=P[NODES[j].id];let dx=A.x-B.x,dy=A.y-B.y,d2=dx*dx+dy*dy;
+      if(d2<1)d2=1;const d=Math.sqrt(d2);if(d<150){const f=(150-d)/d*0.04;dx*=f;dy*=f;
+        if(A.fx==null){A.vx+=dx;A.vy+=dy;}if(B.fx==null){B.vx-=dx;B.vy-=dy;}}}
+    EDGES.forEach(e=>{const A=P[e.s],B=P[e.t];let dx=B.x-A.x,dy=B.y-A.y,d=Math.hypot(dx,dy)||1;
+      const f=(d-160)*0.0025;dx=dx/d*f;dy=dy/d*f;if(A.fx==null){A.vx+=dx;A.vy+=dy;}if(B.fx==null){B.vx-=dx;B.vy-=dy;}});
+    NODES.forEach(n=>{const p=P[n.id];if(p.fx!=null)return;p.vx*=0.86;p.vy*=0.86;p.x+=p.vx;p.y+=p.vy;});
+    netPosition();simRAF=requestAnimationFrame(step);}
+  simRAF=requestAnimationFrame(step);}
+function stopSim(){if(simRAF)cancelAnimationFrame(simRAF);simRAF=null;}
+function animateToOrganized(){stopSim();const start={};NODES.forEach(n=>start[n.id]={x:P[n.id].x,y:P[n.id].y});
+  let t=0;(function st(){t+=0.07;const e=t>=1?1:1-Math.pow(1-t,3);
+    NODES.forEach(n=>{P[n.id].x=start[n.id].x+(P[n.id].hx-start[n.id].x)*e;P[n.id].y=start[n.id].y+(P[n.id].hy-start[n.id].y)*e;P[n.id].fx=null;P[n.id].fy=null;});
+    netPosition();if(t<1)requestAnimationFrame(st);})();}
+document.getElementById('btn-organize').onclick=function(){netMode='organize';this.classList.add('on');
+  document.getElementById('btn-explore').classList.remove('on');animateToOrganized();};
+document.getElementById('btn-explore').onclick=function(){netMode='explore';this.classList.add('on');
+  document.getElementById('btn-organize').classList.remove('on');startSim();};
+document.getElementById('btn-elabels').onclick=function(){showElabels=!showElabels;
+  this.classList.toggle('on',showElabels);this.querySelector('.mut').textContent=showElabels?'on':'off';
+  EDGES.forEach(e=>e._tx.classList.toggle('show',showElabels||(netSel&&(e.s===netSel||e.t===netSel))));};
+document.getElementById('btn-fitnet').onclick=()=>{netFit();};
+document.getElementById('btn-flow').onclick=function(){const on=svgN.classList.toggle('flow');
+  this.classList.toggle('on',on);this.querySelector('.mut').textContent=on?'on':'off';};
+buildNet();buildLegend();netFit();svgN.classList.add('flow');
+</script>
+<script>
+/* =====================================================================
+   TREE / ORG HIERARCHY VIEW  (same nodes, hierarchical layout)
+   ===================================================================== */
+const svgT=document.getElementById('svg-tree');
+const CHILD={
+  china:['quantumvista'], quantumvista:['zhaoli','projectforward'],
+  faytheon:['bhatti','sutton','peters','moreno'], mda:['mdacse','iaqeds'],
+  ic:['fbi','nsa','cia','dia','dcsa'], dos:['statepm'], statepm:['stateinr','eap'],
+};
+const LANES=[
+  {label:'PRC / China-linked',roots:['china']},
+  {label:'U.S. Defense Industrial',roots:['mda','faytheon']},
+  {label:'Intelligence Community',roots:['ic']},
+  {label:'Department of State',roots:['dos']},
+  {label:'External & Stakeholders',roots:['blanchard','ustech','decision','professor']},
+];
+const CROSS=[['faytheon','iaqeds','co-develops'],['projectforward','iaqeds','resemblance'],['mda','faytheon','joint']];
+const TX=160,TY=150,TPAD=90;
+let gT={},treeView={x:0,y:0,k:1},treePos={},treeBuilt=false,showCross=true;
+
+function layoutTree(){
+  treePos={};let cursor=0;const laneRanges=[];
+  function place(id,depth){
+    if(!NMAP[id])return cursor*TX;
+    const kids=(CHILD[id]||[]).filter(k=>NMAP[k]);
+    if(!kids.length){const x=cursor*TX;cursor++;treePos[id]={x,y:depth*TY,depth};return x;}
+    const xs=kids.map(k=>place(k,depth+1));
+    const x=(xs[0]+xs[xs.length-1])/2;treePos[id]={x,y:depth*TY,depth};return x;
+  }
+  LANES.forEach(lane=>{const start=cursor;lane.roots.forEach(r=>{place(r,0);cursor+=0.6;});
+    const end=cursor-0.6;laneRanges.push({label:lane.label,min:start*TX,max:end*TX});cursor+=1.1;});
+  return laneRanges;
+}
+function buildTree(){
+  const laneRanges=layoutTree();
+  const xs=Object.values(treePos).map(p=>p.x),ys=Object.values(treePos).map(p=>p.y);
+  const minx=Math.min(...xs),maxx=Math.max(...xs),maxy=Math.max(...ys);
+  const W=maxx-minx, topLabel=64;
+  const VW=W+TPAD*2, VH=maxy+TY+topLabel+40;
+  svgT.setAttribute('viewBox','0 0 '+VW+' '+VH);
+  svgT.setAttribute('preserveAspectRatio','xMidYMid meet');
+  svgT.innerHTML='';
+  gT.root=el('g',null,svgT);
+  const off=TPAD-minx, ytop=topLabel+10;
+  gT.laneG=el('g',null,gT.root);gT.connG=el('g',null,gT.root);gT.crossG=el('g',null,gT.root);gT.nodeG=el('g',null,gT.root);
+  // lane labels + boxes
+  laneRanges.forEach(lr=>{
+    const x0=lr.min+off-60,x1=lr.max+off+60;
+    el('rect',{x:x0,y:ytop-44,width:(x1-x0),height:VH-ytop-10,rx:14,fill:'var(--panel)','fill-opacity':0.45,stroke:'var(--line)','stroke-width':1},gT.laneG);
+    el('text',{x:(x0+x1)/2,y:ytop-22,class:'lanelab'},gT.laneG).textContent=lr.label.toUpperCase();
+  });
+  function sx(id){return treePos[id].x+off;}function sy(id){return treePos[id].y+ytop;}
+  // connectors
+  Object.keys(CHILD).forEach(pid=>{if(!treePos[pid])return;
+    (CHILD[pid]||[]).forEach(cid=>{if(!treePos[cid])return;
+      const x1=sx(pid),y1=sy(pid)+24,x2=sx(cid),y2=sy(cid)-24,my=(y1+y2)/2;
+      el('path',{class:'treeconn',d:'M '+x1+' '+y1+' V '+my+' H '+x2+' V '+y2},gT.connG);});});
+  // cross links
+  CROSS.forEach(([a,b,lab])=>{if(!treePos[a]||!treePos[b])return;
+    const x1=sx(a),y1=sy(a),x2=sx(b),y2=sy(b),mx=(x1+x2)/2,my=(y1+y2)/2-40;
+    const p=el('path',{class:'treeconn cross',d:'M '+x1+' '+y1+' Q '+mx+' '+my+' '+x2+' '+y2},gT.crossG);
+    p._cross=true;});
+  // nodes (same shapes)
+  NODES.forEach(n=>{if(!treePos[n.id])return;
+    const g=el('g',{class:'node'+(n.key?' key':''),'data-id':n.id},gT.nodeG);
+    n._gt=g;g.style.color=color(n);g.setAttribute('transform','translate('+sx(n.id)+','+sy(n.id)+')');
+    el('circle',{r:24,fill:'transparent','pointer-events':'all'},g);
+    if(n.key)el('circle',{class:'ring',r:22},g);
+    drawShape(g,n,13);
+    if(n.key)el('polygon',{class:'kflag',points:'14,-20 24,-20 24,-10'},g);
+    nodeLabel(g,n,13);
+    attachInteract(g,{click:()=>openDetail(n.id)});
+  });
+  treeBuilt=true;treeFit();
+}
+function treeTransform(){gT.root.setAttribute('transform','translate('+treeView.x+','+treeView.y+') scale('+treeView.k+')');}
+function treeFit(){treeView.x=0;treeView.y=0;treeView.k=1;treeTransform();}
+function treeHighlight(id){
+  if(id===null){NODES.forEach(n=>n._gt&&n._gt.classList.remove('dim','sel'));return;}
+  const nb=new Set([id]);EDGES.forEach(e=>{if(e.s===id)nb.add(e.t);if(e.t===id)nb.add(e.s);});
+  NODES.forEach(n=>{if(!n._gt)return;n._gt.classList.toggle('dim',!nb.has(n.id));n._gt.classList.toggle('sel',n.id===id);});
+}
+attachPanZoom(svgT,treeView,treeTransform,()=>{});
+document.getElementById('btn-fittree').onclick=()=>treeFit();
+document.getElementById('btn-treelinks').onclick=function(){showCross=!showCross;
+  this.classList.toggle('on',!showCross);this.querySelector('.mut').textContent=showCross?'on':'off';
+  gT.crossG.style.display=showCross?'':'none';};
+</script>
+<script>
+/* =====================================================================
+   GEOGRAPHIC VIEW (real map, zoom/pan, clickable nodes)
+   ===================================================================== */
+const svgG=document.getElementById('svg-geo');
+const GW=2000,GH=1000;
+function projX(lon){return (lon+180)/360*GW;}
+function projY(lat){return (90-lat)/180*GH;}
+let gG={},geoView={x:0,y:0,k:1},geoBuilt=false,geoSel=null,showArcs=true;
+const GEOARCS=[
+  ['quantumvista','faytheon','assessed','assessed resemblance'],
+  ['sutton','china','lead','reported travel'],
+];
+// group co-located nodes for fan-out
+let geoGroups=[];
+function buildGeo(){
+  svgG.setAttribute('viewBox','0 0 '+GW+' '+GH);
+  svgG.setAttribute('preserveAspectRatio','xMidYMid meet');
+  svgG.innerHTML='';
+  // ocean backdrop (covers letterbox area generously)
+  el('rect',{x:-GW,y:-GH,width:GW*3,height:GH*3,fill:'var(--ocean)'},svgG);
+  gG.mapG=el('g',null,svgG);            // scaled
+  gG.grat=el('g',null,gG.mapG);
+  gG.land=el('g',null,gG.mapG);
+  gG.overlay=el('g',null,svgG);         // screen-space (constant size)
+  gG.arcG=el('g',null,gG.overlay);
+  gG.stemG=el('g',null,gG.overlay);
+  gG.regionG=el('g',null,gG.overlay);
+  gG.nodeG=el('g',null,gG.overlay);
+  // graticule
+  for(let lon=-180;lon<=180;lon+=30)el('line',{class:'geograt',x1:projX(lon),y1:0,x2:projX(lon),y2:GH},gG.grat);
+  for(let lat=-60;lat<=80;lat+=30)el('line',{class:'geograt',x1:0,y1:projY(lat),x2:GW,y2:projY(lat)},gG.grat);
+  // countries
+  (WORLD&&WORLD.f||[]).forEach(f=>{let d='';
+    f.p.forEach(poly=>poly.forEach(ring=>{ring.forEach((pt,i)=>{d+=(i?'L':'M')+projX(pt[0]).toFixed(1)+' '+projY(pt[1]).toFixed(1)+' ';});d+='Z ';}));
+    el('path',{class:'country',d:d},gG.land);});
+  // region labels
+  gG.regions=[['NORTH AMERICA',-100,48],['SOUTH AMERICA',-60,-15],['ASIA',100,46],['AFRICA',20,5],['EUROPE',15,54],['AUSTRALIA',134,-25]]
+    .map(([t,lon,lat])=>{const tx=el('text',{class:'regionlab'},gG.regionG);tx.textContent=t;tx._lon=lon;tx._lat=lat;return tx;});
+  // arcs
+  GEOARCS.forEach(a=>{a._p=el('path',{class:'geoarc '+a.kind},gG.arcG);
+    a._t=el('text',{class:'arclab'},gG.arcG);a._t.setAttribute('fill',a.kind==='assessed'?'#c2861f':'#c43e58');a._t.textContent=a.label;});
+  // group co-located
+  const byLoc={};NODES.forEach(n=>{if(n.lat==null)return;const k=n.lat.toFixed(2)+','+n.lon.toFixed(2);(byLoc[k]=byLoc[k]||[]).push(n);});
+  geoGroups=Object.values(byLoc);
+  // nodes + stems
+  NODES.forEach(n=>{if(n.lat==null)return;
+    n._stem=el('line',{class:'geostem'},gG.stemG);
+    const g=el('g',{class:'node'+(n.key?' key':''),'data-id':n.id},gG.nodeG);
+    n._gg=g;g.style.color=color(n);
+    el('circle',{r:16,fill:'transparent','pointer-events':'all'},g);
+    if(n.key)el('circle',{class:'ring',r:18},g);
+    drawShape(g,n,9);
+    const lab=el('text',{class:'geolabel',x:13,y:4},g);lab.textContent=n.name;n._glab=lab;
+    g.addEventListener('pointerenter',()=>{if(geoSel!==n.id)lab.classList.add('show');});
+    g.addEventListener('pointerleave',()=>{if(geoSel!==n.id)lab.classList.remove('show');});
+    attachInteract(g,{click:()=>openDetail(n.id)});
+  });
+  geoBuilt=true;geoApply();
+}
+// fan offsets within a co-located group (constant screen units)
+function fanOffset(n){
+  const grp=geoGroups.find(G=>G.includes(n));if(!grp||grp.length<2)return [0,0];
+  const i=grp.indexOf(n),len=grp.length;const R=30;
+  const ang=-Math.PI/2 + (i-(len-1)/2)*(Math.PI/Math.max(4,len))*1.15;
+  return [Math.cos(ang)*R, Math.sin(ang)*R - (len>1?6:0)];
+}
+function geoTransform(){gG.mapG.setAttribute('transform','translate('+geoView.x+','+geoView.y+') scale('+geoView.k+')');}
+function geoScreen(lon,lat){return {x:geoView.x+projX(lon)*geoView.k, y:geoView.y+projY(lat)*geoView.k};}
+function geoApply(){
+  geoTransform();
+  NODES.forEach(n=>{if(n.lat==null||!n._gg)return;
+    const base=geoScreen(n.lon,n.lat);const fo=fanOffset(n);
+    const x=base.x+fo[0],y=base.y+fo[1];
+    n._gg.setAttribute('transform','translate('+x+','+y+')');
+    if(fo[0]||fo[1]){n._stem.setAttribute('x1',base.x);n._stem.setAttribute('y1',base.y);
+      n._stem.setAttribute('x2',x);n._stem.setAttribute('y2',y);n._stem.style.display='';}
+    else n._stem.style.display='none';
+  });
+  GEOARCS.forEach(a=>{const A=NMAP[a[0]],B=NMAP[a[1]];if(A.lat==null||B.lat==null)return;
+    const pa=geoScreen(A.lon,A.lat),pb=geoScreen(B.lon,B.lat);
+    const mx=(pa.x+pb.x)/2,my=(pa.y+pb.y)/2-Math.min(180,Math.hypot(pb.x-pa.x,pb.y-pa.y)*0.28);
+    a._p.setAttribute('d','M '+pa.x+' '+pa.y+' Q '+mx+' '+my+' '+pb.x+' '+pb.y);
+    a._t.setAttribute('x',mx);a._t.setAttribute('y',my-6);
+    const vis=showArcs?'':'none';a._p.style.display=vis;a._t.style.display=vis;});
+  gG.regions.forEach(t=>{const p=geoScreen(t._lon,t._lat);t.setAttribute('x',p.x);t.setAttribute('y',p.y);
+    t.style.opacity=geoView.k>3?0:0.7;});
+}
+function geoHighlight(id){
+  if(geoSel&&NMAP[geoSel]&&NMAP[geoSel]._glab&&geoSel!==id)NMAP[geoSel]._glab.classList.remove('show');
+  geoSel=id;
+  if(id===null){NODES.forEach(n=>n._gg&&n._gg.classList.remove('dim','sel'));return;}
+  const nb=new Set([id]);EDGES.forEach(e=>{if(e.s===id)nb.add(e.t);if(e.t===id)nb.add(e.s);});
+  NODES.forEach(n=>{if(!n._gg)return;n._gg.classList.toggle('dim',!nb.has(n.id)&&n.lat!=null);n._gg.classList.toggle('sel',n.id===id);});
+  if(NMAP[id]._glab)NMAP[id]._glab.classList.add('show');
+}
+// pan/zoom for geo
+(function(){let panning=false,lx=0,ly=0;
+  svgG.addEventListener('pointerdown',ev=>{if(ev.target.closest('.node'))return;panning=true;
+    const p=clientToVB(svgG,ev.clientX,ev.clientY);lx=p.x;ly=p.y;});
+  svgG.addEventListener('pointermove',ev=>{if(!panning)return;const p=clientToVB(svgG,ev.clientX,ev.clientY);
+    geoView.x+=p.x-lx;geoView.y+=p.y-ly;lx=p.x;ly=p.y;geoApply();});
+  window.addEventListener('pointerup',()=>panning=false);
+  svgG.addEventListener('click',ev=>{if(!ev.target.closest('.node')){detail.classList.remove('open');geoHighlight(null);}});
+  svgG.addEventListener('wheel',ev=>{ev.preventDefault();const p=clientToVB(svgG,ev.clientX,ev.clientY);
+    const f=ev.deltaY<0?1.15:1/1.15;const nk=Math.max(0.8,Math.min(60,geoView.k*f));
+    geoView.x=p.x-(p.x-geoView.x)*(nk/geoView.k);geoView.y=p.y-(p.y-geoView.y)*(nk/geoView.k);geoView.k=nk;geoApply();},{passive:false});
+})();
+function geoFlyTo(lon,lat,k){geoView.k=k;geoView.x=GW/2-projX(lon)*k;geoView.y=GH/2-projY(lat)*k;geoApply();}
+document.getElementById('geo-world').onclick=()=>{geoView={x:0,y:0,k:1};geoApply();};
+document.getElementById('geo-dc').onclick=()=>geoFlyTo(-77.1,38.9,26);
+document.getElementById('geo-cn').onclick=()=>geoFlyTo(114.1,22.6,26);
+document.getElementById('geo-arcs').onclick=function(){showArcs=!showArcs;
+  this.classList.toggle('on',!showArcs);this.querySelector('.mut').textContent=showArcs?'on':'off';geoApply();};
+</script>
+<script>
+/* =====================================================================
+   TABS + theme init
+   ===================================================================== */
+function setActiveHighlight(tab){
+  activeHighlight = tab==='net'?netHighlight: tab==='tree'?treeHighlight: geoHighlight;
+}
+document.querySelectorAll('#tabs .tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    const tab=t.dataset.tab;
+    document.getElementById('view-'+tab).classList.add('active');
+    detail.classList.remove('open');
+    if(tab==='tree'&&!treeBuilt)buildTree();
+    if(tab==='geo'&&!geoBuilt)buildGeo();
+    if(tab==='geo')geoApply();
+    if(tab==='net'&&netMode==='explore')startSim(); else stopSim();
+    setActiveHighlight(tab);
+  };
+});
+setActiveHighlight('net');
+setTheme('light');
+</script>
+<script>
+/* =====================================================================
+   UPDATE CHART DATA  — on-demand pull from Notion (via Anthropic API + Notion MCP)
+   ===================================================================== */
+const ACTOR_DS='collection://36b9afaa-7451-8187-8f42-000be36613ff';
+const SOURCE_DS='collection://36b9afaa-7451-81a9-a63f-000b8f4a1283';
+const norm=s=>(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
+const CITY=[['reston',38.958,-77.357],['belvoir',38.708,-77.146],['meade',39.108,-76.771],
+ ['langley',38.951,-77.146],['quantico',38.523,-77.293],['shenzhen',22.54,114.06],['beijing',39.9,116.4],
+ ['silicon valley',37.39,-122.08],['washington',38.894,-77.048],['d.c',38.894,-77.048],['china',39.9,116.4]];
+function geoFor(loc){const l=(loc||'').toLowerCase();for(const[k,la,lo]of CITY)if(l.includes(k))return[la,lo];return[null,null];}
+function badgeFor(type){const t=(type||'').toLowerCase();
+  if(t.includes('inject'))return['INJECT','#1aa6c4']; if(t.includes('synth'))return['SYNTH','#8366cc'];
+  if(t.includes('reading'))return['READING','#2f9e6b']; if(t.includes('lecture')||t.includes('video'))return['LECTURE','#d4a52b'];
+  if(t.includes('standard'))return['STANDARD','#d4742b']; if(t.includes('canvas')||t.includes('module'))return['MODULE','#647189'];
+  return [(type||'SOURCE').split(/[ /]/)[0].toUpperCase(),'#647189'];}
+function cleanTitle(t){return (t||'').replace(/^M[0-9X]+_[A-Z]+_/,'').replace(/_/g,' ').trim()||t;}
+
+// Apply a refresh payload {entities:[{name,type,key,location,role}], sources:[{title,type,takeaway,url,actors:[names]}]}
+function applyRefreshPayload(p){
+  const prevByName={}; NODES.forEach(n=>prevByName[norm(n.name)]=n);
+  const payloadNames=new Set((p.entities||[]).map(e=>norm(e.name)));
+  const added=[],removed=[],kept=[];
+  // survivors (updated in place) + new
+  const next=[];
+  (p.entities||[]).forEach((e,i)=>{
+    const key=norm(e.name),ex=prevByName[key];
+    const isKey=e.key===true||e.key==='__YES__'||e.key==='true'||e.key===1;
+    if(ex){ ex.type=e.type||ex.type; ex.key=isKey; ex.loc=e.location||ex.loc; ex.role=e.role||ex.role;
+      ex.shape=shapeFor(ex.type); next.push(ex); kept.push(ex.name); }
+    else { const id='n_'+key.slice(0,24)+'_'+i; const [la,lo]=geoFor(e.location);
+      const hx=240+(added.length%6)*210, hy=930;
+      const nn={id,name:e.name,type:e.type||'Stakeholder Group',cluster:'stake',key:isKey,
+        loc:e.location||'',lat:la,lon:lo,role:e.role||'(newly added in Notion — file into a group)',shape:shapeFor(e.type)};
+      P[id]={x:hx,y:hy,vx:0,vy:0,fx:null,fy:null,hx:hx,hy:hy};
+      next.push(nn); added.push(e.name); }
+  });
+  NODES.forEach(n=>{ if(!payloadNames.has(norm(n.name)))removed.push(n.name); });
+  NODES=next; NMAP=Object.fromEntries(NODES.map(n=>[n.id,n]));
+  // rebuild sources
+  SRC=(p.sources||[]).map(s=>{const[b,bc]=badgeFor(s.type);
+    const a=(s.actors||[]).map(nm=>{const m=NODES.find(x=>norm(x.name)===norm(nm));return m&&m.id;}).filter(Boolean);
+    return {disp:cleanTitle(s.title),badge:b,bc:bc,u:s.url||'#',k:s.takeaway||'',a};}).filter(s=>s.a.length||s.k);
+  // edges: curated edges among survivors, plus minimal source-derived links for new nodes
+  const ids=new Set(NODES.map(n=>n.id));
+  const eList=E.filter(e=>ids.has(e[0])&&ids.has(e[1])).map(e=>({s:e[0],t:e[1],kind:e[2],label:e[3]}));
+  added.forEach(()=>{}); // placeholder
+  NODES.filter(n=>n.id.startsWith('n_')).forEach(nn=>{
+    const counts={};
+    SRC.forEach(s=>{if(s.a.includes(nn.id))s.a.forEach(o=>{if(o!==nn.id)counts[o]=(counts[o]||0)+1;});});
+    const best=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+    if(best)eList.push({s:nn.id,t:best,kind:'report',label:'shared source'});
+  });
+  EDGES=eList;
+  // rebuild physics homes for survivors keep current; rebuild views
+  rebuildAll();
+  return {updated:kept.length,added,removed,sources:SRC.length};
+}
+function rebuildAll(){
+  // ensure every node has a P entry
+  NODES.forEach(n=>{if(!P[n.id])P[n.id]={x:n.lx||800,y:n.ly||490,vx:0,vy:0,fx:null,fy:null,hx:800,hy:490};});
+  buildNet(); svgN.classList.toggle('flow',document.getElementById('btn-flow').classList.contains('on'));
+  netFit();
+  treeBuilt=false; geoBuilt=false;
+  const active=document.querySelector('#tabs .tab.active').dataset.tab;
+  if(active==='tree')buildTree();
+  if(active==='geo'){buildGeo();}
+  setActiveHighlight(active);
+  detail.classList.remove('open');
+}
+
+// ---- modal wiring ----
+const modalBg=document.getElementById('modal-bg');
+function showModalState(which){['confirm','working','result'].forEach(s=>
+  document.getElementById('modal-'+s).style.display=(s===which)?'':'none');}
+document.getElementById('btn-update').onclick=()=>{showModalState('confirm');modalBg.classList.add('open');};
+document.getElementById('modal-cancel').onclick=()=>modalBg.classList.remove('open');
+document.getElementById('modal-done').onclick=()=>modalBg.classList.remove('open');
+modalBg.addEventListener('click',e=>{if(e.target===modalBg&&document.getElementById('modal-working').style.display==='none')modalBg.classList.remove('open');});
+
+document.getElementById('modal-go').onclick=async()=>{
+  showModalState('working');
+  try{
+    const payload=await pullFromNotion();
+    const r=applyRefreshPayload(payload);
+    document.getElementById('modal-result-title').textContent='Chart updated';
+    let html='<div class="rdelta"><span class="tag upd">UPDATED</span>'+r.updated+' entities · '+r.sources+' source records</div>';
+    if(r.added.length){html+='<div class="rdelta"><span class="tag add">NEW</span>'+r.added.length+' added (placed in the holding row at the bottom of the network — drag them into a group)</div><div class="rlist">'+r.added.join(', ')+'</div>';}
+    if(r.removed.length){html+='<div class="rdelta"><span class="tag rem">REMOVED</span>'+r.removed.length+' no longer in Notion</div><div class="rlist">'+r.removed.join(', ')+'</div>';}
+    if(!r.added.length&&!r.removed.length)html+='<p class="modal-note" style="margin-top:8px">No structural changes — entities and evidence refreshed in place.</p>';
+    document.getElementById('modal-result-body').innerHTML=html;
+    showModalState('result');
+  }catch(err){
+    document.getElementById('modal-result-title').textContent='Couldn\u2019t update';
+    document.getElementById('modal-result-body').innerHTML='<div class="rerr">'+(err&&err.message||err)+
+      '</div><p class="modal-note" style="margin-top:10px">A live pull needs this chart open inside Claude with the Notion connector enabled. The chart was left unchanged. You can also ask Claude to regenerate it.</p>';
+    showModalState('result');
+  }
+};
+
+// ---- the actual Notion pull, via Anthropic API + Notion MCP ----
+async function pullFromNotion(){
+  const sys='You are a data extraction tool. Use the Notion tools to read two data sources and return ONLY strict minified JSON (no prose, no markdown fences).';
+  const prompt=
+   'Read these two Notion data sources and return their current contents.\n'+
+   'Actor Cards data source: '+ACTOR_DS+'\n'+
+   'Sources & Evidence data source: '+SOURCE_DS+'\n\n'+
+   'Return ONLY this JSON shape, nothing else:\n'+
+   '{"entities":[{"name":"","type":"","key":true,"location":"","role":""}],'+
+   '"sources":[{"title":"","type":"","takeaway":"","url":"","actors":["entity name",...]}]}\n'+
+   'Rules: include every Actor Card as an entity (key = the "Key Actor" checkbox; role = "Role in Scenario", trimmed to <=180 chars; location = "Location"). '+
+   'Include every Sources & Evidence record as a source (url = its Notion page url; actors = the names from its "Related Actors"). Keep it compact.';
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:4096,system:sys,
+      messages:[{role:'user',content:prompt}],
+      mcp_servers:[{type:'url',url:'https://mcp.notion.com/mcp',name:'notion'}]})});
+  if(!res.ok)throw new Error('API request failed ('+res.status+')');
+  const data=await res.json();
+  const text=(data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+  const a=text.indexOf('{'),b=text.lastIndexOf('}');
+  if(a<0||b<0)throw new Error('No data returned from Notion.');
+  let parsed; try{parsed=JSON.parse(text.slice(a,b+1));}catch(e){throw new Error('Could not parse the Notion response.');}
+  if(!parsed.entities||!parsed.entities.length)throw new Error('No entities found in the Notion response.');
+  return parsed;
+}
+window.applyRefreshPayload=applyRefreshPayload; // exposed for testing
+</script>
+
+</body>
+</html>
